@@ -2,6 +2,23 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { isValidPin, loginEmail, normalizePhone, pinPassword } from "@/lib/phoneAuth";
 
+/** Explains in plain words if the secret Supabase key on Netlify is missing or is the wrong key. */
+function serviceKeyProblem(): string | null {
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+  const fix = " Fix: Netlify → Environment variables → SUPABASE_SERVICE_ROLE_KEY = Supabase 'service_role' key (Legacy API keys tab, starts with eyJ), then Deploys → Trigger deploy.";
+  if (!key) return "Setup problem: SUPABASE_SERVICE_ROLE_KEY is empty." + fix;
+  if (key.startsWith("sb_publishable_")) return "Setup problem: SUPABASE_SERVICE_ROLE_KEY has the PUBLISHABLE key, not the secret one." + fix;
+  if (key.startsWith("eyJ")) {
+    try {
+      const role = JSON.parse(Buffer.from(key.split(".")[1], "base64url").toString()).role;
+      if (role !== "service_role") return `Setup problem: SUPABASE_SERVICE_ROLE_KEY is the '${role}' key, not 'service_role'.` + fix;
+    } catch {
+      return "Setup problem: SUPABASE_SERVICE_ROLE_KEY is not a complete key (copy it again)." + fix;
+    }
+  }
+  return null;
+}
+
 /** Creates a customer account from name + mobile + PIN. The app then logs in normally. */
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { name?: string; phone?: string; pin?: string };
@@ -12,6 +29,9 @@ export async function POST(request: Request) {
   if (!name) return NextResponse.json({ error: "Please enter your name" }, { status: 400 });
   if (!phone) return NextResponse.json({ error: "Enter a valid 10-digit mobile number" }, { status: 400 });
   if (!isValidPin(pin)) return NextResponse.json({ error: "PIN must be 4 to 6 digits" }, { status: 400 });
+
+  const keyProblem = serviceKeyProblem();
+  if (keyProblem) return NextResponse.json({ error: keyProblem }, { status: 500 });
 
   const admin = createServiceClient();
   const { error } = await admin.auth.admin.createUser({
