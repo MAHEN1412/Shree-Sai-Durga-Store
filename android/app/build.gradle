@@ -1,0 +1,90 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Your live website address (from Netlify). Set it as the SITE_URL variable in
+// GitHub → Settings → Secrets and variables → Actions → Variables.
+def siteUrl = (project.findProperty('siteUrl') ?: System.getenv('SITE_URL') ?: 'https://ssd-kirana.netlify.app')
+        .toString().trim().replaceAll('/+$', '')
+if (!siteUrl.startsWith('https://')) {
+    throw new GradleException("SITE_URL must start with https:// (got: ${siteUrl})")
+}
+
+def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+
+// Firebase (for admin new-order alerts). Filled in by the GitHub workflow from the
+// GOOGLE_SERVICES_JSON secret. Empty = admin app still works, alerts only while it is open.
+def fb = { String name -> "\"${(System.getenv(name) ?: '').trim()}\"" }
+
+android {
+    namespace 'com.ssdkirana.app'
+    compileSdk 35
+
+    defaultConfig {
+        minSdk 24
+        targetSdk 35
+        versionCode buildNumber
+        versionName "1.0.${buildNumber}"
+        buildConfigField "String", "SITE_URL", "\"${siteUrl}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    // One project, two apps: same code, different start page, name and icon.
+    flavorDimensions = ["role"]
+    productFlavors {
+        customer {
+            dimension "role"
+            applicationId "com.ssdkirana.shop"
+            resValue "string", "app_name", "SSD Kirana"
+            buildConfigField "String", "START_PATH", "\"/\""
+            buildConfigField "boolean", "IS_ADMIN_APP", "false"
+        }
+        admin {
+            dimension "role"
+            applicationId "com.ssdkirana.admin"
+            resValue "string", "app_name", "SSD Admin"
+            buildConfigField "String", "START_PATH", "\"/admin\""
+            buildConfigField "boolean", "IS_ADMIN_APP", "true"
+            buildConfigField "String", "FIREBASE_API_KEY", fb('FIREBASE_API_KEY')
+            buildConfigField "String", "FIREBASE_APP_ID", fb('FIREBASE_APP_ID')
+            buildConfigField "String", "FIREBASE_PROJECT_ID", fb('FIREBASE_PROJECT_ID')
+            buildConfigField "String", "FIREBASE_SENDER_ID", fb('FIREBASE_SENDER_ID')
+        }
+    }
+
+    signingConfigs {
+        release {
+            // Uses your own key if the GitHub secrets are set, otherwise the
+            // shared key in this folder (fine for sending the APK by WhatsApp;
+            // make your own key before publishing on the Play Store).
+            def ksFile = System.getenv('ANDROID_KEYSTORE_FILE')
+            storeFile file(ksFile ?: 'ssd-shared.jks')
+            storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: 'ssdkirana'
+            keyAlias System.getenv('ANDROID_KEY_ALIAS') ?: 'ssd'
+            keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: 'ssdkirana'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Only the admin app uses Firebase; the customer app stays small.
+    adminImplementation 'com.google.firebase:firebase-messaging:24.1.0'
+}

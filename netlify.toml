@@ -1,0 +1,15 @@
+# Netlify hosting (free plan allows business use). Netlify detects Next.js and
+# runs pages and API routes automatically; this file only fixes the basics.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+# Never cache the service worker, so app updates reach phones right away.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

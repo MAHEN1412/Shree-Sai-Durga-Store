@@ -1,0 +1,57 @@
+import Link from "next/link";
+import { getUserAndProfile } from "@/lib/supabase/server";
+import { CartLink, BottomNav } from "@/components/ShopNav";
+import type { Settings } from "@/lib/types";
+
+export default async function ShopLayout({ children }: { children: React.ReactNode }) {
+  const { supabase, user, profile } = await getUserAndProfile();
+  const { data: settings } = await supabase.from("settings").select("*").eq("id", 1).single<Settings>();
+  const isAdmin = profile?.role === "admin";
+
+  return (
+    <>
+      <header className="sticky top-0 z-30 bg-brand-800 text-white shadow">
+        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
+          <Link href="/" className="flex min-w-0 items-center gap-2">
+            <img src="/icons/icon-192.png" alt="" className="h-9 w-9 rounded-lg" />
+            <div className="min-w-0 leading-tight">
+              <div className="truncate font-bold">Shree Sai Durga</div>
+              <div className="truncate text-xs text-white/75">Kirana and General Store</div>
+            </div>
+          </Link>
+          <nav className="ml-auto flex items-center gap-1 text-sm">
+            {isAdmin && (
+              <Link href="/admin" className="rounded-lg bg-accent-400 px-3 py-1.5 font-semibold text-stone-900">
+                Admin
+              </Link>
+            )}
+            <Link href="/orders" className="hidden rounded-lg px-3 py-1.5 hover:bg-white/10 sm:block">
+              My orders
+            </Link>
+            {user ? (
+              <Link href="/account" className="hidden rounded-lg px-3 py-1.5 hover:bg-white/10 sm:block">
+                Account
+              </Link>
+            ) : (
+              <Link href="/login" className="rounded-lg px-3 py-1.5 hover:bg-white/10">
+                Login
+              </Link>
+            )}
+            <CartLink />
+          </nav>
+        </div>
+        {settings && !settings.is_open ? (
+          <div className="bg-red-600 px-4 py-1.5 text-center text-sm font-medium">
+            The shop is closed right now. You can browse, but ordering is paused.
+          </div>
+        ) : settings?.announcement ? (
+          <div className="bg-accent-400 px-4 py-1.5 text-center text-sm font-medium text-stone-900">
+            {settings.announcement}
+          </div>
+        ) : null}
+      </header>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-4 sm:pb-10">{children}</main>
+      <BottomNav loggedIn={!!user} />
+    </>
+  );
+}

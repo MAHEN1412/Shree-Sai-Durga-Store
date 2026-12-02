@@ -1,0 +1,112 @@
+# Builds the two Android apps (SSD Kirana for customers, SSD Admin for the shop)
+# on GitHub's computers. No Android Studio needed.
+#
+# Before the first run: GitHub → your repository → Settings → Secrets and variables
+# → Actions → Variables → New repository variable:  SITE_URL = https://your-site.netlify.app
+#
+# Run it: GitHub → Actions → "Build Android APKs" → Run workflow.
+# Download: GitHub → Releases → "Android apps" → the two .apk files.
+#
+# Optional secret GOOGLE_SERVICES_JSON (whole google-services.json from Firebase):
+# makes the admin app ring for new orders even when it is closed.
+
+name: Build Android APKs
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-apk.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      SITE_URL: ${{ vars.SITE_URL }}
+      HAS_OWN_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      HAS_FIREBASE: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check website address
+        run: |
+          if [ -z "$SITE_URL" ]; then
+            echo "::error::Set the SITE_URL variable first (Settings → Secrets and variables → Actions → Variables), e.g. https://ssd-kirana.netlify.app"
+            exit 1
+          fi
+          echo "Apps will open: $SITE_URL"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      - name: Use your own signing key (optional)
+        if: env.HAS_OWN_KEY == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=${{ secrets.ANDROID_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+
+      - name: Firebase settings for admin order alerts (optional)
+        if: env.HAS_FIREBASE == 'true'
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          printf '%s' "$GOOGLE_SERVICES_JSON" > "$RUNNER_TEMP/gs.json"
+          C='.client[] | select(.client_info.android_client_info.package_name=="com.ssdkirana.admin")'
+          KEY=$(jq -r "[$C | .api_key[0].current_key][0] // empty" "$RUNNER_TEMP/gs.json")
+          APP=$(jq -r "[$C | .client_info.mobilesdk_app_id][0] // empty" "$RUNNER_TEMP/gs.json")
+          PROJECT=$(jq -r '.project_info.project_id // empty' "$RUNNER_TEMP/gs.json")
+          SENDER=$(jq -r '.project_info.project_number // empty' "$RUNNER_TEMP/gs.json")
+          if [ -z "$KEY" ] || [ -z "$APP" ] || [ -z "$PROJECT" ] || [ -z "$SENDER" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON has no Android app with package name com.ssdkirana.admin. Add that app in Firebase and download google-services.json again."
+            exit 1
+          fi
+          echo "FIREBASE_API_KEY=$KEY" >> "$GITHUB_ENV"
+          echo "FIREBASE_APP_ID=$APP" >> "$GITHUB_ENV"
+          echo "FIREBASE_PROJECT_ID=$PROJECT" >> "$GITHUB_ENV"
+          echo "FIREBASE_SENDER_ID=$SENDER" >> "$GITHUB_ENV"
+          echo "Firebase order alerts: ON (project $PROJECT)"
+
+      - name: Build both APKs
+        working-directory: android
+        run: gradle assembleCustomerRelease assembleAdminRelease --no-daemon
+
+      - name: Name the files
+        run: |
+          mkdir -p apk
+          cp android/app/build/outputs/apk/customer/release/app-customer-release.apk apk/SSD-Kirana-customer.apk
+          cp android/app/build/outputs/apk/admin/release/app-admin-release.apk apk/SSD-Admin.apk
+          ls -la apk
+
+      - name: Save as build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apks
+          path: apk/*.apk
+
+      - name: Publish on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-apps --yes --cleanup-tag || true
+          gh release create android-apps apk/SSD-Kirana-customer.apk apk/SSD-Admin.apk \
+            --title "Android apps (build ${{ github.run_number }})" \
+            --notes "SSD-Kirana-customer.apk → for customers. SSD-Admin.apk → for the shop owner. Both open ${{ env.SITE_URL }}" \
+            --latest
