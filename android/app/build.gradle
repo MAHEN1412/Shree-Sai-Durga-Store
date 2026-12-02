@@ -4,7 +4,7 @@ plugins {
 
 // Your live website address (from Netlify). Set it as the SITE_URL variable in
 // GitHub → Settings → Secrets and variables → Actions → Variables.
-def siteUrl = (project.findProperty('siteUrl') ?: System.getenv('SITE_URL') ?: 'https://ssd-kirana.netlify.app')
+def siteUrl = (project.findProperty('siteUrl') ?: System.getenv('SITE_URL') ?: 'https://shreesaidurgastore.netlify.app')
         .toString().trim().replaceAll('/+$', '')
 if (!siteUrl.startsWith('https://')) {
     throw new GradleException("SITE_URL must start with https:// (got: ${siteUrl})")
