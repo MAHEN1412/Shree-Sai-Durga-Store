@@ -13,5 +13,5 @@ export function appKindFromUserAgent(ua: string | null | undefined): AppKind {
 
 /** Pages the admin app may open; everything else goes to the admin panel. */
 export function adminAppAllows(path: string) {
-  return ["/admin", "/login", "/owner-only", "/api", "/auth"].some((p) => path === p || path.startsWith(p + "/"));
+  return ["/admin", "/admin-login", "/login", "/owner-only", "/api", "/auth"].some((p) => path === p || path.startsWith(p + "/"));
 }

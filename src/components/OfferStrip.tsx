@@ -7,8 +7,13 @@ import type { Offer } from "@/lib/types";
 
 const COLORS = ["from-brand-700 to-brand-600", "from-orange-600 to-amber-500", "from-indigo-700 to-sky-600"];
 
-export function OfferStrip({ offers }: { offers: Offer[] }) {
+export function OfferStrip({ offers: all }: { offers: Offer[] }) {
   const [applied, setApplied] = useState<string | null>(null);
+  // date check happens here because the page itself is cached
+  const now = Date.now();
+  const offers = all.filter(
+    (o) => (!o.starts_at || Date.parse(o.starts_at) <= now) && (!o.ends_at || Date.parse(o.ends_at) >= now),
+  );
   if (!offers.length) return null;
   return (
     <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1">

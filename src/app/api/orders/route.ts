@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { notifyAdminsOfOrder } from "@/lib/server/push";
 
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
   });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  revalidatePath("/"); // stock changed: refresh the cached shop page
   // Online (Razorpay) orders ring the shop only after payment is confirmed.
   if (body.payment_mode !== "online") await notifyAdminsOfOrder(orderId as string);
   return NextResponse.json({ orderId });

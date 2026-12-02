@@ -45,7 +45,7 @@ export async function cancelOrderAsAdmin(orderId: string, reason: string): Promi
     const supabase = await requireAdminAction();
     const { error } = await supabase.rpc("cancel_order", { p_order_id: orderId, p_reason: reason || "Cancelled by shop" });
     if (error) throw error;
-    return done(["/admin", "/admin/orders", "/admin/inventory"]);
+    return done(["/", "/admin", "/admin/orders", "/admin/inventory"]);
   } catch (e) {
     return fail(e);
   }

@@ -14,9 +14,22 @@ export async function proxy(request: NextRequest) {
   if (app === "admin" && !adminAppAllows(path)) {
     return NextResponse.redirect(new URL("/admin", request.url));
   }
-  if (app === "customer" && (path === "/admin" || path.startsWith("/admin/") || path === "/owner-only")) {
+  if (app === "customer" && (path === "/admin" || path.startsWith("/admin/") || path === "/owner-only" || path === "/admin-login")) {
     return NextResponse.redirect(new URL("/", request.url));
   }
+  // The admin app has its own dark login screen.
+  if (app === "admin" && path === "/login") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/admin-login";
+    return NextResponse.rewrite(url);
+  }
+
+  const needsLogin = ["/checkout", "/orders", "/admin", "/account"].some(
+    (p) => path === p || path.startsWith(p + "/"),
+  );
+  // Public pages (shop, cart, login) skip the login check entirely, so they are
+  // served straight from the cache: much faster.
+  if (!needsLogin) return NextResponse.next();
 
   let response = NextResponse.next({ request });
 
@@ -41,10 +54,7 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims?.sub ? { id: data.claims.sub } : null;
 
-  const needsLogin = ["/checkout", "/orders", "/admin", "/account"].some(
-    (p) => path === p || path.startsWith(p + "/"),
-  );
-  if (!user && needsLogin) {
+  if (!user) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = `?next=${encodeURIComponent(path)}`;

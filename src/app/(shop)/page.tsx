@@ -1,30 +1,25 @@
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { ShopBrowser } from "@/components/ShopBrowser";
 import { OfferStrip } from "@/components/OfferStrip";
 import type { Category, Offer, Product } from "@/lib/types";
 
+// Pre-built and served from Netlify's cache. Rebuilt within a minute, and right
+// away whenever the admin changes products, offers or settings. Prices and stock
+// also update live on the phone (ShopBrowser listens for changes).
+export const revalidate = 60;
+
 export default async function HomePage() {
-  const supabase = await createClient();
-  const now = Date.now();
+  const db = createPublicClient();
   const [{ data: categories }, { data: products }, { data: allOffers }] = await Promise.all([
-    supabase.from("categories").select("*").eq("is_active", true).order("sort_order").returns<Category[]>(),
-    supabase.from("products").select("*").eq("is_active", true).order("name").returns<Product[]>(),
-    supabase
-      .from("offers")
-      .select("*")
-      .eq("is_active", true)
-      .eq("show_banner", true)
-      .order("created_at", { ascending: false })
-      .returns<Offer[]>(),
+    db.from("categories").select("*").eq("is_active", true).order("sort_order").returns<Category[]>(),
+    db.from("products").select("*").eq("is_active", true).order("name").returns<Product[]>(),
+    db.from("offers").select("*").eq("is_active", true).eq("show_banner", true).order("created_at", { ascending: false }).returns<Offer[]>(),
   ]);
-  const offers = (allOffers ?? []).filter(
-    (o) => (!o.starts_at || Date.parse(o.starts_at) <= now) && (!o.ends_at || Date.parse(o.ends_at) >= now),
-  );
 
   return (
     <div className="space-y-5">
-      <OfferStrip offers={offers} />
-      <ShopBrowser categories={categories ?? []} products={products ?? []} />
+      <OfferStrip offers={allOffers ?? []} />
+      <ShopBrowser categories={categories ?? []} initialProducts={products ?? []} />
     </div>
   );
 }

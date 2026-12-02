@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cartCount, useCart } from "@/lib/cart";
+import { useSession } from "@/lib/useSession";
 
 export function CartLink() {
   const count = cartCount(useCart());
@@ -18,10 +19,38 @@ export function CartLink() {
   );
 }
 
+/** Header links that depend on who is logged in (worked out in the browser). */
+export function HeaderAccountLinks() {
+  const s = useSession();
+  const isAdmin = (s.role === "admin" || s.role === "super_admin") && !s.inCustomerApp;
+  return (
+    <>
+      {isAdmin && (
+        <Link href="/admin" className="rounded-lg bg-accent-400 px-3 py-1.5 font-semibold text-stone-900">
+          Admin
+        </Link>
+      )}
+      <Link href="/orders" className="hidden rounded-lg px-3 py-1.5 hover:bg-white/10 sm:block">
+        My orders
+      </Link>
+      {s.loggedIn ? (
+        <Link href="/account" className="hidden rounded-lg px-3 py-1.5 hover:bg-white/10 sm:block">
+          Account
+        </Link>
+      ) : (
+        <Link href="/login" className={`rounded-lg px-3 py-1.5 hover:bg-white/10 ${s.ready ? "" : "invisible"}`}>
+          Login
+        </Link>
+      )}
+    </>
+  );
+}
+
 /** Bottom tab bar on phones, like a native app. */
-export function BottomNav({ loggedIn }: { loggedIn: boolean }) {
+export function BottomNav() {
   const path = usePathname();
   const count = cartCount(useCart());
+  const { loggedIn } = useSession();
   const tabs = [
     { href: "/", label: "Shop", icon: "🏪" },
     { href: "/cart", label: "Cart", icon: "🛒", badge: count },
@@ -34,7 +63,7 @@ export function BottomNav({ loggedIn }: { loggedIn: boolean }) {
         const active = t.href === "/" ? path === "/" : path.startsWith(t.href);
         return (
           <Link
-            key={t.href}
+            key={t.label}
             href={t.href}
             className={`relative flex flex-col items-center py-2 text-xs ${active ? "font-semibold text-brand-700" : "text-stone-500"}`}
           >

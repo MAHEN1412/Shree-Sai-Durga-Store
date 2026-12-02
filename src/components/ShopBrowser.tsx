@@ -1,11 +1,36 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 import { ProductCard } from "./ProductCard";
 import type { Category, Product } from "@/lib/types";
 
-export function ShopBrowser({ categories, products }: { categories: Category[]; products: Product[] }) {
+export function ShopBrowser({ categories, initialProducts }: { categories: Category[]; initialProducts: Product[] }) {
   const [cat, setCat] = useState<string | null>(null);
+  const [products, setProducts] = useState(initialProducts);
+
+  // New page data (after a refresh) replaces the list.
+  useEffect(() => setProducts(initialProducts), [initialProducts]);
+
+  // Live: a product added or changed by the admin, or stock sold, shows instantly.
+  useEffect(() => {
+    const supabase = createClient();
+    const channel = supabase
+      .channel("shop-products")
+      .on("postgres_changes", { event: "*", schema: "public", table: "products" }, (p) => {
+        setProducts((list) => {
+          if (p.eventType === "DELETE") return list.filter((x) => x.id !== (p.old as Product).id);
+          const row = p.new as Product;
+          const rest = list.filter((x) => x.id !== row.id);
+          if (!row.is_active) return rest;
+          return [...rest, row].sort((a, b) => a.name.localeCompare(b.name));
+        });
+      })
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
   const [q, setQ] = useState("");
 
   const shown = useMemo(() => {

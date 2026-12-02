@@ -5,9 +5,9 @@ import { useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 /**
- * Keeps the customer's shop screen up to date: when the admin adds or edits a
- * product, price, stock, category, offer or shop setting, the page refreshes by
- * itself within a second. Also refreshes when the app comes back to the screen.
+ * Keeps the customer's shop screen up to date: when the admin changes a category,
+ * offer or shop setting, the page refreshes by itself. Also refreshes when the
+ * app comes back to the screen after a while.
  */
 export function LiveCatalogRefresh() {
   const router = useRouter();
@@ -20,7 +20,8 @@ export function LiveCatalogRefresh() {
     };
     const supabase = createClient();
     const channel = supabase.channel("live-catalogue");
-    for (const table of ["products", "categories", "offers", "settings"]) {
+    // (products update live inside ShopBrowser and the cart, without reloading the page)
+    for (const table of ["categories", "offers", "settings"]) {
       channel.on("postgres_changes", { event: "*", schema: "public", table }, refresh);
     }
     channel.subscribe();
