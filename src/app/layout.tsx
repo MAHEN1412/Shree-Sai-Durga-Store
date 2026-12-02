@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
+import { AppUpdateBanner } from "@/components/AppUpdateBanner";
 
 export const metadata: Metadata = {
   title: { default: "Shree Sai Durga Kirana", template: "%s · Shree Sai Durga Kirana" },
@@ -20,6 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full flex flex-col">
+        <AppUpdateBanner />
         {children}
         <RegisterServiceWorker />
       </body>

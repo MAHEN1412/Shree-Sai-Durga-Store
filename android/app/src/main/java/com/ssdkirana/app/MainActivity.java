@@ -10,6 +10,7 @@ import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.media.AudioAttributes;
@@ -77,7 +78,17 @@ public class MainActivity extends Activity {
         s.setUseWideViewPort(true);
         s.setSupportMultipleWindows(false); // target=_blank links open in the same view
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setUserAgentString(s.getUserAgentString() + " SSDKiranaApp/" + (BuildConfig.IS_ADMIN_APP ? "admin" : "customer"));
+        // e.g. "SSDKiranaApp/admin/5": the website uses this to show the right screens
+        // and to offer an update when a newer app version exists.
+        s.setUserAgentString(s.getUserAgentString() + " SSDKiranaApp/" + (BuildConfig.IS_ADMIN_APP ? "admin" : "customer")
+                + "/" + BuildConfig.VERSION_CODE);
+
+        // After an app update, drop pages cached by the old version.
+        SharedPreferences prefs = getSharedPreferences("ssd", MODE_PRIVATE);
+        if (prefs.getInt("version", 0) != BuildConfig.VERSION_CODE) {
+            webView.clearCache(true);
+            prefs.edit().putInt("version", BuildConfig.VERSION_CODE).apply();
+        }
 
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);

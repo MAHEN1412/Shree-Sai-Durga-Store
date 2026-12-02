@@ -27,6 +27,9 @@ export default async function AccountPage() {
         <Link href="/orders" className="block px-5 py-3 font-medium">
           📦 My orders
         </Link>
+        <Link href="/download" className="block px-5 py-3 font-medium">
+          📲 Get the app / share with friends
+        </Link>
         {showAdmin && (
           <Link href="/admin" className="block px-5 py-3 font-medium">
             🛠️ Shop admin panel

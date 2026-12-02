@@ -95,8 +95,12 @@ jobs:
       - name: Name the files
         run: |
           mkdir -p apk
+          V="1.0.${{ github.run_number }}"
           cp android/app/build/outputs/apk/customer/release/app-customer-release.apk apk/SSD-Kirana-customer.apk
           cp android/app/build/outputs/apk/admin/release/app-admin-release.apk apk/SSD-Admin.apk
+          # versioned copies, so an old download is never mistaken for the new one
+          cp apk/SSD-Kirana-customer.apk "apk/SSD-Kirana-customer-v$V.apk"
+          cp apk/SSD-Admin.apk "apk/SSD-Admin-v$V.apk"
           ls -la apk
 
       - name: Save as build artifact
@@ -110,7 +114,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete android-apps --yes --cleanup-tag || true
-          gh release create android-apps apk/SSD-Kirana-customer.apk apk/SSD-Admin.apk \
+          gh release create android-apps apk/*.apk \
             --title "Android apps (build ${{ github.run_number }})" \
-            --notes "SSD-Kirana-customer.apk → for customers. SSD-Admin.apk → for the shop owner. Both open ${{ env.SITE_URL }}" \
+            --notes "Version 1.0.${{ github.run_number }}. SSD-Kirana-customer → for customers. SSD-Admin → for the shop owner and admins. Both open ${{ env.SITE_URL }}. Also on ${{ env.SITE_URL }}/download" \
             --latest

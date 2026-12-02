@@ -13,5 +13,11 @@ export function appKindFromUserAgent(ua: string | null | undefined): AppKind {
 
 /** Pages the admin app may open; everything else goes to the admin panel. */
 export function adminAppAllows(path: string) {
-  return ["/admin", "/admin-login", "/login", "/owner-only", "/api", "/auth"].some((p) => path === p || path.startsWith(p + "/"));
+  return ["/admin", "/admin-login", "/login", "/owner-only", "/api", "/auth", "/download"].some((p) => path === p || path.startsWith(p + "/"));
+}
+
+/** App build number from the user agent ("SSDKiranaApp/admin/5" → 5). Old apps send none → 0. */
+export function appBuildFromUserAgent(ua: string | null | undefined): number {
+  const m = ua?.match(/SSDKiranaApp\/(?:admin|customer)(?:\/(\d+))?/);
+  return m ? Number(m[1] ?? 0) : -1; // -1 = not the Android app
 }

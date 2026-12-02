@@ -17,6 +17,7 @@ const MORE: Item[] = [
   { href: "/admin/offers", label: "Offers", icon: "🎁" },
   { href: "/admin/customers", label: "Customers", icon: "👥" },
   { href: "/admin/categories", label: "Categories", icon: "🗂️" },
+  { href: "/download", label: "Share app", icon: "📲" },
   { href: "/admin/team", label: "Team (admins)", icon: "🛡️", superOnly: true },
   { href: "/admin/settings", label: "Shop settings", icon: "⚙️", superOnly: true },
 ];

@@ -3,12 +3,15 @@ import { requireAdminPage } from "@/lib/server/admin";
 import { AdminBottomNav, AdminSidebarNav } from "@/components/admin/AdminNav";
 import { NewOrderAlerts } from "@/components/admin/NewOrderAlerts";
 import { getAppKind } from "@/lib/server/appKind";
+import { headers } from "next/headers";
+import { appBuildFromUserAgent } from "@/lib/appKind";
 
 export const metadata = { title: { default: "Admin", template: "%s · Admin" } };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const { profile, isSuper } = await requireAdminPage();
   const inAdminApp = (await getAppKind()) === "admin";
+  const appBuild = appBuildFromUserAgent((await headers()).get("user-agent"));
 
   return (
     <div className="admin-theme flex min-h-full flex-1 flex-col md:flex-row">
@@ -19,6 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <div className="text-sm font-bold">SSD Admin</div>
             <div className="truncate text-xs text-slate-400">
               {profile.full_name || "Admin"} · {isSuper ? "Super admin" : "Admin"}
+              {appBuild > 0 && ` · app v1.0.${appBuild}`}
             </div>
           </div>
           <div className="ml-auto flex items-center gap-1 md:hidden">
