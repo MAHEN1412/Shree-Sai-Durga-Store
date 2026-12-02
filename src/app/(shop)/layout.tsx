@@ -1,13 +1,17 @@
 import Link from "next/link";
-import { getUserAndProfile } from "@/lib/supabase/server";
+import { createClient, getUserAndProfile } from "@/lib/supabase/server";
 import { CartLink, BottomNav } from "@/components/ShopNav";
 import type { Settings } from "@/lib/types";
 import { getAppKind } from "@/lib/server/appKind";
 import { LiveCatalogRefresh } from "@/components/LiveCatalogRefresh";
 
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
-  const { supabase, user, profile } = await getUserAndProfile();
-  const app = await getAppKind();
+  // Load the shop settings at the same time as the login check (saves a round trip).
+  const [{ user, profile }, app, settingsRes] = await Promise.all([
+    getUserAndProfile(),
+    getAppKind(),
+    createClient().then((sb) => sb.from("settings").select("*").eq("id", 1).single<Settings>()),
+  ]);
 
   // SSD Admin app: only its login screen is shown here, without the shop's menus.
   if (app === "admin") {
@@ -27,7 +31,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
     );
   }
 
-  const { data: settings } = await supabase.from("settings").select("*").eq("id", 1).single<Settings>();
+  const settings = settingsRes.data;
   // The customer app never shows the admin button, even to the owner.
   const isAdmin = profile?.role === "admin" && app !== "customer";
 

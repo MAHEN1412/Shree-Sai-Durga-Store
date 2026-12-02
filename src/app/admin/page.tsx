@@ -17,10 +17,9 @@ function startOfTodayIST() {
 
 export default async function AdminDashboard() {
   const { supabase } = await requireAdminPage();
-  await supabase.rpc("release_unpaid_orders"); // free up stock held by abandoned online payments
-
   const since = startOfTodayIST();
-  const [{ data: today }, { data: active }, { data: products }, { data: settings }] = await Promise.all([
+  const [, { data: today }, { data: active }, { data: products }, { data: settings }] = await Promise.all([
+    supabase.rpc("release_unpaid_orders"), // free up stock held by abandoned online payments
     supabase.from("orders").select("*").gte("created_at", since).order("created_at", { ascending: false }).returns<Order[]>(),
     supabase
       .from("orders")

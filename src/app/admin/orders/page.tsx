@@ -22,7 +22,6 @@ export default async function AdminOrdersPage({
   const sp = await searchParams;
   const tab: Tab = sp.tab && sp.tab in TABS ? (sp.tab as Tab) : "active";
   const { supabase } = await requireAdminPage();
-  await supabase.rpc("release_unpaid_orders");
 
   let query = supabase
     .from("orders")
@@ -35,8 +34,10 @@ export default async function AdminOrdersPage({
     query = /^\d+$/.test(q) && q.length <= 7 ? query.eq("order_no", Number(q)) : query.or(`customer_phone.ilike.%${q.replace(/[,()%]/g, "")}%,customer_name.ilike.%${q.replace(/[,()%]/g, "")}%`);
   }
   const [{ data: orders, error }, { data: settings }] = await Promise.all([
+    // (abandoned online payments are released by the dashboard and here, in parallel)
     query.returns<Order[]>(),
     supabase.from("settings").select("shop_name").eq("id", 1).maybeSingle(),
+    supabase.rpc("release_unpaid_orders"),
   ]);
   const shopName = settings?.shop_name ?? "Shree Sai Durga Kirana";
 

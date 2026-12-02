@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
@@ -40,12 +41,17 @@ export function createServiceClient() {
   );
 }
 
-export async function getUserAndProfile() {
+/**
+ * Who is logged in, and their profile. Fast: the login token is checked locally
+ * (no round trip to the auth server), and the result is shared by the layout and
+ * the page within one request, so it runs once per page view.
+ */
+export const getUserAndProfile = cache(async () => {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { supabase, user: null, profile: null };
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (!claims?.sub) return { supabase, user: null, profile: null };
+  const user = { id: claims.sub as string, phone: (claims.phone as string | undefined) ?? null };
   const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).single();
-  return { supabase, user, profile };
-}
+  return { supabase, user, profile: profile as import("@/lib/types").Profile | null };
+});

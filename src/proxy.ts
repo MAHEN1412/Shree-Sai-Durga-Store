@@ -37,9 +37,9 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Refreshes the login if needed; checks the token locally (fast).
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ? { id: data.claims.sub } : null;
 
   const needsLogin = ["/checkout", "/orders", "/admin", "/account"].some(
     (p) => path === p || path.startsWith(p + "/"),

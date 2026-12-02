@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { getUserAndProfile } from "@/lib/supabase/server";
 import { StatusBadge } from "@/components/StatusBadge";
 import { dateTime, rupees } from "@/lib/format";
 import type { Order } from "@/lib/types";
@@ -7,10 +7,7 @@ import type { Order } from "@/lib/types";
 export const metadata = { title: "My orders" };
 
 export default async function OrdersPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await getUserAndProfile();
   const { data: orders } = await supabase
     .from("orders")
     .select("*, order_items(id, qty, name)")
