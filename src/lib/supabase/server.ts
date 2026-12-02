@@ -32,8 +32,9 @@ export async function createClient() {
  */
 export function createServiceClient() {
   return createPlainClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim(),
+    // trim: a space or line break copied with the key makes Supabase reject it
+    (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim(),
     { auth: { persistSession: false, autoRefreshToken: false } },
   );
 }
