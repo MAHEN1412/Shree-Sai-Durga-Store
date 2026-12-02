@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdminAction } from "@/lib/server/admin";
+import { requireAdminAction, requireSuperAdminAction } from "@/lib/server/admin";
 import { createServiceClient } from "@/lib/supabase/server";
-import { isValidPin, pinPassword } from "@/lib/phoneAuth";
+import { isValidPin, loginEmail, normalizePhone, pinPassword } from "@/lib/phoneAuth";
 import type { OrderStatus } from "@/lib/types";
 
 export type ActionResult = { ok: true } | { error: string };
@@ -318,8 +318,9 @@ export async function resetCustomerPin(userId: string, pin: string): Promise<Act
   try {
     const supabase = await requireAdminAction();
     if (!isValidPin(pin)) throw new Error("PIN must be 4 to 6 digits");
-    const { data: profile } = await supabase.from("profiles").select("phone").eq("id", userId).single();
+    const { data: profile } = await supabase.from("profiles").select("phone, role").eq("id", userId).single();
     if (!profile?.phone) throw new Error("This customer has no mobile number saved");
+    if (profile.role !== "customer") await requireSuperAdminAction(); // only the super admin resets an admin's PIN
     const { error } = await createServiceClient().auth.admin.updateUserById(userId, {
       password: pinPassword(profile.phone, pin),
     });
@@ -348,10 +349,73 @@ export async function savePushToken(token: string): Promise<ActionResult> {
   }
 }
 
+// -------------------------------------------------------------------- team
+
+/**
+ * Super admin adds an admin by mobile number. If the person has no account yet,
+ * one is created with the PIN given (they can log in to SSD Admin straight away).
+ */
+export async function addAdmin(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  try {
+    await requireSuperAdminAction();
+    const phone = normalizePhone(String(form.get("phone") ?? ""));
+    const name = String(form.get("name") ?? "").trim();
+    const pin = String(form.get("pin") ?? "").trim();
+    if (!phone) throw new Error("Enter a valid 10-digit mobile number");
+    const db = createServiceClient();
+
+    const { data: existing } = await db.from("profiles").select("id, role").eq("phone", phone).maybeSingle();
+    if (existing) {
+      if (existing.role === "super_admin") throw new Error("This number is already the super admin");
+      const patch: Record<string, unknown> = { role: "admin" };
+      if (name) patch.full_name = name;
+      const { error } = await db.from("profiles").update(patch).eq("id", existing.id);
+      if (error) throw error;
+      if (pin) {
+        if (!isValidPin(pin)) throw new Error("PIN must be 4 to 6 digits");
+        await db.auth.admin.updateUserById(existing.id, { password: pinPassword(phone, pin) });
+      }
+    } else {
+      if (!name) throw new Error("Enter the person's name");
+      if (!isValidPin(pin)) throw new Error("New person: choose a 4 to 6 digit PIN for them");
+      const { data, error } = await db.auth.admin.createUser({
+        email: loginEmail(phone),
+        password: pinPassword(phone, pin),
+        email_confirm: true,
+        user_metadata: { phone, full_name: name },
+      });
+      if (error) throw error;
+      const { error: e2 } = await db.from("profiles").update({ role: "admin", full_name: name, phone }).eq("id", data.user.id);
+      if (e2) throw e2;
+    }
+    return done(["/admin/team", "/admin/customers"]);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Super admin removes someone's admin access (they become a normal customer). */
+export async function removeAdmin(userId: string): Promise<ActionResult> {
+  try {
+    const { userId: me } = await requireSuperAdminAction();
+    if (userId === me) throw new Error("You can't remove yourself");
+    const db = createServiceClient();
+    const { data: p } = await db.from("profiles").select("role").eq("id", userId).single();
+    if (p?.role === "super_admin") throw new Error("The super admin can't be removed here");
+    const { error } = await db.from("profiles").update({ role: "customer" }).eq("id", userId);
+    if (error) throw error;
+    await db.from("push_tokens").delete().eq("user_id", userId); // stop order alerts on their phone
+    return done(["/admin/team", "/admin/customers"]);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 // ---------------------------------------------------------------- settings
 
 export async function saveSettings(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   try {
+    await requireSuperAdminAction();
     const supabase = await requireAdminAction();
     const row = {
       shop_name: str(form.get("shop_name")) ?? "Shree Sai Durga Kirana and General Store",

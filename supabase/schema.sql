@@ -23,6 +23,10 @@ create table if not exists public.profiles (
   created_at  timestamptz not null default now()
 );
 
+-- Roles: customer, admin (runs the shop), super_admin (owner: also adds/removes admins).
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check check (role in ('customer', 'admin', 'super_admin'));
+
 -- Shop settings: always exactly one row (id = 1).
 create table if not exists public.settings (
   id                   int primary key default 1 check (id = 1),
@@ -160,7 +164,12 @@ create table if not exists public.push_tokens (
 
 create or replace function public.is_admin()
 returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin');
+  select exists (select 1 from public.profiles where id = auth.uid() and role in ('admin', 'super_admin'));
+$$;
+
+create or replace function public.is_super_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and role = 'super_admin');
 $$;
 
 create or replace function public.touch_updated_at()
@@ -442,11 +451,12 @@ drop policy if exists "own profile update" on public.profiles;
 create policy "own profile update" on public.profiles for update using (id = auth.uid())
   with check (id = auth.uid());
 
--- Nobody can make themselves admin from the app; only the SQL editor (or an admin) can change roles.
+-- Nobody can make themselves admin from the app; only the super admin (or the server) can change roles.
 create or replace function public.protect_role()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  if new.role is distinct from old.role and auth.uid() is not null and not public.is_admin() then
+  -- Only the super admin (or the server / SQL editor) can change who is admin.
+  if new.role is distinct from old.role and auth.uid() is not null and not public.is_super_admin() then
     raise exception 'Not allowed to change role';
   end if;
   return new;

@@ -41,7 +41,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
               <div className="min-w-0 flex-1">
                 <div className="font-semibold">
                   {c.full_name || "No name"}{" "}
-                  {c.role === "admin" && <span className="rounded bg-stone-900 px-1.5 text-xs text-white">admin</span>}
+                  {c.role !== "customer" && (
+                    <span className="rounded bg-indigo-600 px-1.5 text-xs text-white">{c.role === "super_admin" ? "super admin" : "admin"}</span>
+                  )}
                 </div>
                 <div className="text-xs text-stone-500">
                   {c.phone ? (

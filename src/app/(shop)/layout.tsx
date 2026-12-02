@@ -17,23 +17,23 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
   if (app === "admin") {
     return (
       <>
-        <header className="bg-stone-900 px-4 py-3 text-white">
+        <header className="bg-slate-900 px-4 py-3 text-white">
           <div className="mx-auto flex max-w-5xl items-center gap-2">
-            <img src="/icons/icon-192.png" alt="" className="h-8 w-8 rounded-lg" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500">🛡️</div>
             <div className="leading-tight">
               <div className="text-sm font-bold">SSD Admin</div>
               <div className="text-xs text-white/60">Shop owner login</div>
             </div>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-10 pt-4">{children}</main>
+        <main className="admin-theme w-full flex-1 px-4 pb-10 pt-4">{children}</main>
       </>
     );
   }
 
   const settings = settingsRes.data;
   // The customer app never shows the admin button, even to the owner.
-  const isAdmin = profile?.role === "admin" && app !== "customer";
+  const isAdmin = (profile?.role === "admin" || profile?.role === "super_admin") && app !== "customer";
 
   return (
     <>

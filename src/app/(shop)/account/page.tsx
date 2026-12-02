@@ -9,7 +9,7 @@ export const metadata = { title: "Account" };
 export default async function AccountPage() {
   const { user, profile } = await getUserAndProfile();
   if (!user) redirect("/login?next=/account");
-  const showAdmin = profile?.role === "admin" && (await getAppKind()) !== "customer";
+  const showAdmin = (profile?.role === "admin" || profile?.role === "super_admin") && (await getAppKind()) !== "customer";
 
   return (
     <div className="mx-auto max-w-md space-y-4">

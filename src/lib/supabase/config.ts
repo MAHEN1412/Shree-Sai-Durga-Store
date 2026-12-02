@@ -7,7 +7,7 @@ export const SUPABASE_URL = "https://oqlsqdjyfwmsttxdxhgt.supabase.co";
 export const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_bDB4EOsU_EE5ih5bgNaG4Q_0a7fVyw-";
 
 /**
- * Shop owner mobile numbers (91 + 10 digits). These become admin automatically
- * the first time they log in. To add a staff member, add their number here.
+ * Shop owner mobile numbers (91 + 10 digits). They become SUPER ADMIN automatically
+ * when they log in. The super admin adds other admins from Admin → Team.
  */
 export const OWNER_PHONES = ["919177993322"];

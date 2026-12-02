@@ -11,7 +11,7 @@ const cell = (v: unknown) => {
 /** Orders as a CSV file that opens in Excel / Google Sheets. Admin only. */
 export async function GET(request: Request) {
   const { supabase, profile } = await getUserAndProfile();
-  if (profile?.role !== "admin") return NextResponse.json({ error: "Admin only" }, { status: 403 });
+  if (profile?.role !== "admin" && profile?.role !== "super_admin") return NextResponse.json({ error: "Admin only" }, { status: 403 });
 
   const r = new URL(request.url).searchParams.get("range") ?? "30d";
   const range: RangeKey = r in RANGES ? (r as RangeKey) : "30d";
