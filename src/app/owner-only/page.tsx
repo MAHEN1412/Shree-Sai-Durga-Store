@@ -23,18 +23,8 @@ export default async function OwnerOnlyPage() {
           )}{" "}
           To order groceries, please use the <b>SSD Kirana</b> app.
         </p>
-        <p className="rounded-lg bg-amber-50 p-2 text-left text-xs text-amber-900">
-          Shop owner? Make this number the admin once in Supabase → SQL Editor:
-          <br />
-          <code className="break-all">
-            update public.profiles set role = &apos;admin&apos; where phone = &apos;{profile?.phone ?? "91XXXXXXXXXX"}&apos;;
-          </code>
-          <br />
-          Then reload this page.
-        </p>
-        <a href="/admin" className="btn btn-primary w-full py-3">I&apos;m now admin — open admin panel</a>
         <form action="/auth/signout" method="post">
-          <button className="btn btn-outline w-full">Log out and use another number</button>
+          <button className="btn btn-primary w-full py-3">Log out and use the owner&apos;s number</button>
         </form>
         {!inAdminApp && (
           <a href="/" className="block text-sm text-stone-500">
