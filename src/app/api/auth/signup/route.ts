@@ -19,6 +19,15 @@ function serviceKeyProblem(): string | null {
   return null;
 }
 
+/** Safe description of the secret key (type and length only, never the key itself). */
+function describeKey() {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  const t = key.trim();
+  const kind = t.startsWith("sb_secret_") ? "sb_secret" : t.startsWith("sb_publishable_") ? "sb_publishable" : t.startsWith("eyJ") ? "eyJ (JWT)" : t ? "unknown" : "EMPTY";
+  const spaces = key !== t ? ", has spaces at start/end" : "";
+  return `${kind}, ${t.length} characters${spaces}; URL ${process.env.NEXT_PUBLIC_SUPABASE_URL ?? "missing"}`;
+}
+
 /** Creates a customer account from name + mobile + PIN. The app then logs in normally. */
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { name?: string; phone?: string; pin?: string };
@@ -43,6 +52,9 @@ export async function POST(request: Request) {
 
   if (error) {
     const exists = /already|registered|exists/i.test(error.message);
+    if (!exists && /bearer|jwt|apikey|api key|unauthori|invalid.*key/i.test(error.message)) {
+      return NextResponse.json({ error: `${error.message}. [Server key: ${describeKey()}]` }, { status: 500 });
+    }
     return NextResponse.json(
       { error: exists ? "This mobile number already has an account. Please log in." : error.message },
       { status: exists ? 409 : 400 },
