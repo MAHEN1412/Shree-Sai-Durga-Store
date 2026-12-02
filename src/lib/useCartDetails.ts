@@ -17,6 +17,20 @@ export function useCartDetails() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
+  // bumps when the admin changes a product, price, stock or setting → prices reload live
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    const supabase = createClient();
+    const channel = supabase
+      .channel("cart-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "products" }, () => setVersion((v) => v + 1))
+      .on("postgres_changes", { event: "*", schema: "public", table: "settings" }, () => setVersion((v) => v + 1))
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   useEffect(() => {
     const supabase = createClient();
@@ -26,7 +40,7 @@ export function useCartDetails() {
       .eq("id", 1)
       .single<Settings>()
       .then(({ data }) => setSettings(data));
-  }, []);
+  }, [version]);
 
   useEffect(() => {
     if (!idKey) {
@@ -39,7 +53,7 @@ export function useCartDetails() {
       .in("id", idKey.split(","))
       .returns<Product[]>()
       .then(({ data }) => setProducts(data ?? []));
-  }, [idKey]);
+  }, [idKey, version]);
 
   useEffect(() => {
     const code = c.coupon.trim();

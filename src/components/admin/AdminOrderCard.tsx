@@ -11,6 +11,7 @@ import {
 import { PaymentBadge, StatusBadge } from "@/components/StatusBadge";
 import { NEXT_STATUS, STATUS_LABEL, dateTime, rupees } from "@/lib/format";
 import type { Order } from "@/lib/types";
+import { billText, whatsappLink } from "@/lib/bill";
 
 const NEXT_BUTTON: Record<string, string> = {
   placed: "✅ Accept order",
@@ -19,7 +20,7 @@ const NEXT_BUTTON: Record<string, string> = {
   out_for_delivery: "🏁 Mark delivered",
 };
 
-export function AdminOrderCard({ order: o, defaultOpen }: { order: Order; defaultOpen: boolean }) {
+export function AdminOrderCard({ order: o, defaultOpen, shopName }: { order: Order; defaultOpen: boolean; shopName: string }) {
   const [open, setOpen] = useState(defaultOpen);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -159,6 +160,14 @@ export function AdminOrderCard({ order: o, defaultOpen }: { order: Order; defaul
               Cancel order
             </button>
           )}
+          <div className="flex gap-2">
+            <a href={whatsappLink(o.customer_phone, billText(o, shopName))} target="_blank" rel="noreferrer" className="btn btn-outline flex-1 text-sm">
+              📲 Send bill on WhatsApp
+            </a>
+            <a href={`/admin/orders/${o.id}/print`} className="btn btn-outline text-sm">
+              🖨 Bill
+            </a>
+          </div>
           {o.delivery_person && <p className="text-xs text-stone-500">Delivery by {o.delivery_person}</p>}
         </div>
       )}

@@ -103,7 +103,21 @@ export function ProductForm({ product, categories }: { product?: Product; catego
             <input name="mrp" type="number" step="0.01" min="0" inputMode="decimal" defaultValue={product?.mrp ?? ""} className="input" />
           </div>
           <div>
-            <label className="label">Stock quantity *</label>
+            <label className="label">Cost price ₹ (what you pay, not shown to customers)</label>
+            <input name="cost_price" type="number" step="0.01" min="0" inputMode="decimal" defaultValue={product?.cost_price ?? ""} className="input" />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="label">Item code (SKU)</label>
+              <input name="sku" defaultValue={product?.sku ?? ""} className="input" placeholder="ATTA-5" />
+            </div>
+            <div>
+              <label className="label">Barcode</label>
+              <input name="barcode" inputMode="numeric" defaultValue={product?.barcode ?? ""} className="input" />
+            </div>
+          </div>
+          <div>
+            <label className="label">{product ? "Stock quantity * (or use Stock → In/Out)" : "Opening stock *"}</label>
             <input name="stock_qty" required type="number" min="0" step="1" inputMode="numeric" defaultValue={product?.stock_qty ?? 0} className="input" />
           </div>
           <div>

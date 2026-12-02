@@ -108,12 +108,16 @@ export function NewOrderAlerts() {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex max-w-xs flex-col items-end gap-2">
+    <>
       {!soundOn && (
-        <button onClick={enableSound} className="btn bg-accent-400 text-stone-900 shadow-lg">
-          🔔 Turn on order alerts
+        <button
+          onClick={enableSound}
+          className="mb-4 flex w-full items-center justify-between gap-2 rounded-xl bg-accent-400 px-4 py-2.5 text-left text-sm font-semibold text-stone-900 print:hidden"
+        >
+          <span>🔔 Tap here to turn on new-order sound</span>
         </button>
       )}
+    <div className="fixed bottom-4 right-4 z-50 flex max-w-xs flex-col items-end gap-2 print:hidden">
       {queue.map((o) => (
         <Link
           key={o.id}
@@ -128,5 +132,6 @@ export function NewOrderAlerts() {
         </Link>
       ))}
     </div>
+    </>
   );
 }

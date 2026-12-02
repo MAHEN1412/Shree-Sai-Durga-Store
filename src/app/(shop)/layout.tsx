@@ -2,11 +2,34 @@ import Link from "next/link";
 import { getUserAndProfile } from "@/lib/supabase/server";
 import { CartLink, BottomNav } from "@/components/ShopNav";
 import type { Settings } from "@/lib/types";
+import { getAppKind } from "@/lib/server/appKind";
+import { LiveCatalogRefresh } from "@/components/LiveCatalogRefresh";
 
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
   const { supabase, user, profile } = await getUserAndProfile();
+  const app = await getAppKind();
+
+  // SSD Admin app: only its login screen is shown here, without the shop's menus.
+  if (app === "admin") {
+    return (
+      <>
+        <header className="bg-stone-900 px-4 py-3 text-white">
+          <div className="mx-auto flex max-w-5xl items-center gap-2">
+            <img src="/icons/icon-192.png" alt="" className="h-8 w-8 rounded-lg" />
+            <div className="leading-tight">
+              <div className="text-sm font-bold">SSD Admin</div>
+              <div className="text-xs text-white/60">Shop owner login</div>
+            </div>
+          </div>
+        </header>
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-10 pt-4">{children}</main>
+      </>
+    );
+  }
+
   const { data: settings } = await supabase.from("settings").select("*").eq("id", 1).single<Settings>();
-  const isAdmin = profile?.role === "admin";
+  // The customer app never shows the admin button, even to the owner.
+  const isAdmin = profile?.role === "admin" && app !== "customer";
 
   return (
     <>
@@ -52,6 +75,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
       </header>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-4 sm:pb-10">{children}</main>
       <BottomNav loggedIn={!!user} />
+      <LiveCatalogRefresh />
     </>
   );
 }

@@ -2,12 +2,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getUserAndProfile } from "@/lib/supabase/server";
 import { displayPhone } from "@/lib/phoneAuth";
+import { getAppKind } from "@/lib/server/appKind";
 
 export const metadata = { title: "Account" };
 
 export default async function AccountPage() {
   const { user, profile } = await getUserAndProfile();
   if (!user) redirect("/login?next=/account");
+  const showAdmin = profile?.role === "admin" && (await getAppKind()) !== "customer";
 
   return (
     <div className="mx-auto max-w-md space-y-4">
@@ -25,7 +27,7 @@ export default async function AccountPage() {
         <Link href="/orders" className="block px-5 py-3 font-medium">
           📦 My orders
         </Link>
-        {profile?.role === "admin" && (
+        {showAdmin && (
           <Link href="/admin" className="block px-5 py-3 font-medium">
             🛠️ Shop admin panel
           </Link>

@@ -99,6 +99,9 @@ export async function saveProduct(_prev: ActionResult | null, form: FormData): P
       low_stock_at: num(form.get("low_stock_at")) ?? 5,
       image_url: str(form.get("image_url")),
       is_active: form.get("is_active") === "on",
+      sku: str(form.get("sku")),
+      barcode: str(form.get("barcode")),
+      cost_price: num(form.get("cost_price")),
     };
     if (!row.name) throw new Error("Product name is required");
     if (row.price == null || row.price < 0) throw new Error("Enter a valid price");
@@ -146,6 +149,32 @@ export async function setStock(id: string, qty: number): Promise<ActionResult> {
     const { error } = await supabase.from("products").update({ stock_qty: qty }).eq("id", id);
     if (error) throw error;
     return done(["/", "/admin", "/admin/inventory", "/admin/products"]);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Stock in / stock out / physical count, recorded in the stock history with a reason. */
+export async function adjustStock(
+  productId: string,
+  change: number,
+  reason: "purchase" | "return" | "damage" | "expired" | "own_use" | "count" | "correction",
+  note?: string,
+  costPrice?: number | null,
+): Promise<ActionResult> {
+  try {
+    const supabase = await requireAdminAction();
+    if (!Number.isInteger(change)) throw new Error("Enter a whole number");
+    if (change === 0) throw new Error("Nothing to change");
+    const { error } = await supabase.rpc("adjust_stock", {
+      p_product: productId,
+      p_change: change,
+      p_reason: reason,
+      p_note: note?.trim() || null,
+      p_cost: costPrice ?? null,
+    });
+    if (error) throw new Error(/stock_qty_check|below 0/.test(error.message) ? "Stock cannot go below 0" : error.message);
+    return done(["/", "/admin", "/admin/inventory", "/admin/inventory/history", "/admin/products"]);
   } catch (e) {
     return fail(e);
   }

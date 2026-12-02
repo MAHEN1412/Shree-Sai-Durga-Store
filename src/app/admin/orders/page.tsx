@@ -10,6 +10,7 @@ const TABS = {
   delivered: { label: "Delivered", statuses: ["delivered"] },
   cancelled: { label: "Cancelled", statuses: ["cancelled"] },
   unpaid: { label: "Awaiting payment", statuses: ["pending_payment"] },
+  all: { label: "All", statuses: ["pending_payment", "placed", "accepted", "packed", "out_for_delivery", "delivered", "cancelled"] },
 } as const;
 type Tab = keyof typeof TABS;
 
@@ -33,7 +34,11 @@ export default async function AdminOrdersPage({
   if (q) {
     query = /^\d+$/.test(q) && q.length <= 7 ? query.eq("order_no", Number(q)) : query.or(`customer_phone.ilike.%${q.replace(/[,()%]/g, "")}%,customer_name.ilike.%${q.replace(/[,()%]/g, "")}%`);
   }
-  const { data: orders, error } = await query.returns<Order[]>();
+  const [{ data: orders, error }, { data: settings }] = await Promise.all([
+    query.returns<Order[]>(),
+    supabase.from("settings").select("shop_name").eq("id", 1).maybeSingle(),
+  ]);
+  const shopName = settings?.shop_name ?? "Shree Sai Durga Kirana";
 
   return (
     <div className="space-y-4">
@@ -59,7 +64,7 @@ export default async function AdminOrdersPage({
       {orders?.length ? (
         <div className="grid gap-3 xl:grid-cols-2">
           {orders.map((o) => (
-            <AdminOrderCard key={o.id} order={o} defaultOpen={sp.open === o.id || (tab === "active" && o.status === "placed")} />
+            <AdminOrderCard key={o.id} order={o} shopName={shopName} defaultOpen={sp.open === o.id || (tab === "active" && o.status === "placed")} />
           ))}
         </div>
       ) : (

@@ -35,6 +35,20 @@ export const STATUS_COLOR: Record<OrderStatus, string> = {
   cancelled: "bg-gray-200 text-gray-700",
 };
 
+export const STOCK_REASON_LABEL: Record<string, string> = {
+  opening: "Opening stock",
+  sale: "Sold (order)",
+  cancel: "Order cancelled",
+  edit: "Edited",
+  purchase: "Stock in (purchase)",
+  return: "Customer return",
+  damage: "Damaged",
+  expired: "Expired",
+  own_use: "Own use",
+  count: "Stock count",
+  correction: "Correction",
+};
+
 export const PAYMENT_LABEL: Record<PaymentStatus, string> = {
   unpaid: "Unpaid",
   paid: "Paid",

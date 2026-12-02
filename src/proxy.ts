@@ -1,10 +1,23 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
+import { adminAppAllows, appKindFromUserAgent } from "@/lib/appKind";
 
 // Keeps the Supabase login session fresh and sends logged-out visitors to /login
 // when they open checkout, their orders, or the admin panel.
 export async function proxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  const app = appKindFromUserAgent(request.headers.get("user-agent"));
+
+  // The two Android apps are kept separate:
+  // SSD Admin shows only the admin panel; SSD Kirana (customers) never shows it.
+  if (app === "admin" && !adminAppAllows(path)) {
+    return NextResponse.redirect(new URL("/admin", request.url));
+  }
+  if (app === "customer" && (path === "/admin" || path.startsWith("/admin/") || path === "/owner-only")) {
+    return NextResponse.redirect(new URL("/", request.url));
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -28,7 +41,6 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const path = request.nextUrl.pathname;
   const needsLogin = ["/checkout", "/orders", "/admin", "/account"].some(
     (p) => path === p || path.startsWith(p + "/"),
   );

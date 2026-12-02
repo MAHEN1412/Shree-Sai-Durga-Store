@@ -2,6 +2,7 @@
 -- Shree Sai Durga Kirana and General Store — database schema
 -- Run this whole file once in Supabase: Dashboard → SQL Editor → New query → Run.
 -- It is safe to re-run: it uses "if not exists" / "or replace" where possible.
+-- Re-running it after an update adds the new features and KEEPS all your data.
 -- =====================================================================
 
 -- gen_random_uuid() is built into Postgres 13+, no extension needed.
@@ -63,6 +64,9 @@ create table if not exists public.products (
   updated_at    timestamptz not null default now()
 );
 create index if not exists products_category_idx on public.products (category_id);
+alter table public.products add column if not exists sku text;          -- your own item code
+alter table public.products add column if not exists barcode text;      -- printed barcode number
+alter table public.products add column if not exists cost_price numeric(10,2) check (cost_price >= 0);  -- what you pay the supplier
 
 -- Offers: a coupon code (code is set) and/or a banner on the home page (show_banner).
 create table if not exists public.offers (
@@ -126,6 +130,22 @@ create table if not exists public.order_items (
   line_total  numeric(10,2) not null
 );
 create index if not exists order_items_order_idx on public.order_items (order_id);
+alter table public.order_items add column if not exists cost_price numeric(10,2);  -- for profit reports
+
+-- Every change to stock, with the reason: sale, cancel, purchase, damage, count, edit...
+create table if not exists public.stock_movements (
+  id           bigint generated always as identity primary key,
+  product_id   uuid not null references public.products (id) on delete cascade,
+  change       int not null,
+  stock_after  int not null,
+  reason       text not null,
+  note         text,
+  order_id     uuid references public.orders (id) on delete set null,
+  created_by   uuid,
+  created_at   timestamptz not null default now()
+);
+create index if not exists stock_movements_product_idx on public.stock_movements (product_id, created_at desc);
+create index if not exists stock_movements_created_idx on public.stock_movements (created_at desc);
 
 -- Phones of the shop admin that should ring for new orders (Firebase Cloud Messaging).
 create table if not exists public.push_tokens (
@@ -156,6 +176,28 @@ create trigger orders_touch before update on public.orders
 drop trigger if exists settings_touch on public.settings;
 create trigger settings_touch before update on public.settings
   for each row execute function public.touch_updated_at();
+
+-- Stock log: records every stock change. The reason comes from the function that
+-- changed it (place_order = sale, cancel_order = cancel, adjust_stock = purchase/damage/...);
+-- a plain edit from the product form is logged as "edit".
+create or replace function public.log_stock_change()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_reason text := coalesce(nullif(current_setting('ssd.stock_reason', true), ''), case when tg_op = 'INSERT' then 'opening' else 'edit' end);
+  v_note   text := nullif(current_setting('ssd.stock_note', true), '');
+  v_order  uuid := nullif(current_setting('ssd.order_id', true), '')::uuid;
+  v_change int  := new.stock_qty - case when tg_op = 'INSERT' then 0 else old.stock_qty end;
+begin
+  if v_change <> 0 then
+    insert into public.stock_movements (product_id, change, stock_after, reason, note, order_id, created_by)
+    values (new.id, v_change, new.stock_qty, v_reason, v_note, v_order, auth.uid());
+  end if;
+  return new;
+end; $$;
+
+drop trigger if exists products_stock_log on public.products;
+create trigger products_stock_log after insert or update of stock_qty on public.products
+  for each row execute function public.log_stock_change();
 
 -- Create a profile automatically when someone signs in for the first time.
 create or replace function public.handle_new_user()
@@ -219,6 +261,9 @@ begin
           case when p_payment_mode = 'online' then 'pending_payment' else 'placed' end, p_payment_mode)
   returning id into v_order_id;
 
+  perform set_config('ssd.stock_reason', 'sale', true);
+  perform set_config('ssd.order_id', v_order_id::text, true);
+
   for v_line in
     select (e->>'product_id')::uuid as pid, sum((e->>'qty')::int) as qty
     from jsonb_array_elements(p_items) e
@@ -236,8 +281,8 @@ begin
     end if;
 
     update public.products set stock_qty = stock_qty - v_line.qty where id = v_prod.id;
-    insert into public.order_items (order_id, product_id, name, unit, price, qty, line_total)
-    values (v_order_id, v_prod.id, v_prod.name, v_prod.unit, v_prod.price, v_line.qty, v_prod.price * v_line.qty);
+    insert into public.order_items (order_id, product_id, name, unit, price, qty, line_total, cost_price)
+    values (v_order_id, v_prod.id, v_prod.name, v_prod.unit, v_prod.price, v_line.qty, v_prod.price * v_line.qty, v_prod.cost_price);
     v_subtotal := v_subtotal + v_prod.price * v_line.qty;
     v_count := v_count + 1;
   end loop;
@@ -287,6 +332,8 @@ begin
       phone = coalesce(phone, trim(p_phone))
   where id = v_uid;
 
+  perform set_config('ssd.stock_reason', '', true);
+  perform set_config('ssd.order_id', '', true);
   return v_order_id;
 end; $$;
 
@@ -305,6 +352,8 @@ begin
   end if;
   if v_o.status in ('delivered', 'cancelled') then raise exception 'Order is already %', v_o.status; end if;
 
+  perform set_config('ssd.stock_reason', 'cancel', true);
+  perform set_config('ssd.order_id', p_order_id::text, true);
   update public.products p set stock_qty = p.stock_qty + i.qty
   from public.order_items i where i.order_id = p_order_id and i.product_id = p.id;
 
@@ -332,11 +381,41 @@ end; $$;
 create or replace function public.cancel_order_internal(p_order_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin
+  perform set_config('ssd.stock_reason', 'cancel', true);
+  perform set_config('ssd.order_id', p_order_id::text, true);
   update public.products p set stock_qty = p.stock_qty + i.qty
   from public.order_items i where i.order_id = p_order_id and i.product_id = p.id;
   update public.orders set status = 'cancelled', cancel_reason = 'Payment not completed'
   where id = p_order_id and status = 'pending_payment';
 end; $$;
+
+-- adjust_stock: the admin's stock in / stock out / stock count, with a reason.
+--   purchase (goods received, optional new cost price), return (customer returned),
+--   damage, expired, own_use (taken out), count (physical count: p_change = new total - current).
+create or replace function public.adjust_stock(
+  p_product uuid, p_change int, p_reason text, p_note text default null, p_cost numeric default null
+) returns int language plpgsql security definer set search_path = public as $$
+declare v_new int;
+begin
+  if not public.is_admin() then raise exception 'Only the shop admin can change stock'; end if;
+  if p_reason not in ('purchase','return','damage','expired','own_use','count','correction') then
+    raise exception 'Unknown reason %', p_reason;
+  end if;
+  perform set_config('ssd.stock_reason', p_reason, true);
+  perform set_config('ssd.stock_note', coalesce(p_note, ''), true);
+  update public.products
+  set stock_qty = stock_qty + p_change,
+      cost_price = coalesce(p_cost, cost_price)
+  where id = p_product
+  returning stock_qty into v_new;
+  if v_new is null then raise exception 'Product not found'; end if;
+  if v_new < 0 then raise exception 'Stock cannot go below 0'; end if;
+  perform set_config('ssd.stock_reason', '', true);
+  perform set_config('ssd.stock_note', '', true);
+  return v_new;
+end; $$;
+revoke execute on function public.adjust_stock(uuid, int, text, text, numeric) from public, anon;
+grant execute on function public.adjust_stock(uuid, int, text, text, numeric) to authenticated;
 
 revoke execute on function public.cancel_order_internal(uuid) from public, anon, authenticated;
 revoke execute on function public.release_unpaid_orders() from public, anon;
@@ -354,7 +433,8 @@ alter table public.products    enable row level security;
 alter table public.offers      enable row level security;
 alter table public.orders      enable row level security;
 alter table public.order_items enable row level security;
-alter table public.push_tokens enable row level security;  -- no policies: only the server (service key) uses it
+alter table public.push_tokens enable row level security;
+alter table public.stock_movements enable row level security;  -- no policies: only the server (service key) uses it
 
 drop policy if exists "own profile read" on public.profiles;
 create policy "own profile read" on public.profiles for select using (id = auth.uid() or public.is_admin());
@@ -401,6 +481,9 @@ drop policy if exists "orders admin update" on public.orders;
 create policy "orders admin update" on public.orders for update using (public.is_admin()) with check (public.is_admin());
 -- no insert policy: orders are created only through place_order()
 
+drop policy if exists "stock log admin read" on public.stock_movements;
+create policy "stock log admin read" on public.stock_movements for select using (public.is_admin());
+
 drop policy if exists "order items read" on public.order_items;
 create policy "order items read" on public.order_items for select using (
   exists (select 1 from public.orders o where o.id = order_id and (o.customer_id = auth.uid() or public.is_admin()))
@@ -412,6 +495,11 @@ create policy "order items read" on public.order_items for select using (
 do $$ begin
   alter publication supabase_realtime add table public.orders;
 exception when duplicate_object then null; end $$;
+-- Live catalogue: new products, prices, stock and offers appear on customers' screens instantly.
+do $$ begin alter publication supabase_realtime add table public.products;   exception when duplicate_object then null; end $$;
+do $$ begin alter publication supabase_realtime add table public.categories; exception when duplicate_object then null; end $$;
+do $$ begin alter publication supabase_realtime add table public.offers;     exception when duplicate_object then null; end $$;
+do $$ begin alter publication supabase_realtime add table public.settings;   exception when duplicate_object then null; end $$;
 
 -- ---------------------------------------------------------------------
 -- Product photo storage (public read, admin upload)

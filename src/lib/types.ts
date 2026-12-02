@@ -44,6 +44,25 @@ export type Product = {
   low_stock_at: number;
   image_url: string | null;
   is_active: boolean;
+  sku: string | null;
+  barcode: string | null;
+  cost_price: number | null;
+  updated_at?: string;
+};
+
+export type StockReason = "opening" | "sale" | "cancel" | "edit" | "purchase" | "return" | "damage" | "expired" | "own_use" | "count" | "correction";
+
+export type StockMovement = {
+  id: number;
+  product_id: string;
+  change: number;
+  stock_after: number;
+  reason: StockReason;
+  note: string | null;
+  order_id: string | null;
+  created_at: string;
+  products?: { name: string; unit: string } | null;
+  orders?: { order_no: number } | null;
 };
 
 export type Offer = {
@@ -86,6 +105,7 @@ export type OrderItem = {
   price: number;
   qty: number;
   line_total: number;
+  cost_price?: number | null;
 };
 
 export type Order = {

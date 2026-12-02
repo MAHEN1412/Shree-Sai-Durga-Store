@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/admin/orders", label: "Orders", icon: "📦" },
   { href: "/admin/products", label: "Products", icon: "🏷️" },
   { href: "/admin/inventory", label: "Stock", icon: "📋" },
+  { href: "/admin/reports", label: "Reports", icon: "📈" },
   { href: "/admin/offers", label: "Offers", icon: "🎁" },
   { href: "/admin/customers", label: "Customers", icon: "👥" },
   { href: "/admin/categories", label: "Categories", icon: "🗂️" },
