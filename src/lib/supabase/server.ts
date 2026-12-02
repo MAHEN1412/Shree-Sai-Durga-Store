@@ -2,13 +2,14 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./config";
 
 /** Supabase client acting as the signed-in visitor (Row Level Security applies). */
 export async function createClient() {
   const cookieStore = await cookies();
   return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY,
     {
       cookies: {
         getAll() {
@@ -32,7 +33,7 @@ export async function createClient() {
  */
 export function createServiceClient() {
   return createPlainClient(
-    (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim(),
+    SUPABASE_URL,
     // trim: a space or line break copied with the key makes Supabase reject it
     (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim(),
     { auth: { persistSession: false, autoRefreshToken: false } },

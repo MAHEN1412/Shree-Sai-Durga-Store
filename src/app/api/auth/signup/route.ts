@@ -25,7 +25,7 @@ function describeKey() {
   const t = key.trim();
   const kind = t.startsWith("sb_secret_") ? "sb_secret" : t.startsWith("sb_publishable_") ? "sb_publishable" : t.startsWith("eyJ") ? "eyJ (JWT)" : t ? "unknown" : "EMPTY";
   const spaces = key !== t ? ", has spaces at start/end" : "";
-  return `${kind}, ${t.length} characters${spaces}; URL ${process.env.NEXT_PUBLIC_SUPABASE_URL ?? "missing"}`;
+  return `${kind}, ${t.length} characters${spaces}`;
 }
 
 /** Creates a customer account from name + mobile + PIN. The app then logs in normally. */
