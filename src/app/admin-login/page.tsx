@@ -1,5 +1,6 @@
 import { LoginForm } from "@/components/LoginForm";
 import { createPublicClient } from "@/lib/supabase/public";
+import { LangSwitch } from "@/components/LangSwitch";
 
 export const metadata = { title: "Admin login" };
 
@@ -17,6 +18,7 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
             <div className="text-sm font-bold">SSD Admin</div>
             <div className="text-xs text-white/60">Shop owner login</div>
           </div>
+          <LangSwitch className="ml-auto" />
         </div>
       </header>
       <main className="admin-theme flex-1 rounded-t-3xl px-4 pb-10 pt-2">

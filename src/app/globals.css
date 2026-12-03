@@ -7,7 +7,7 @@
   --color-brand-700: #15803d;
   --color-brand-800: #166534;
   --color-accent-400: #facc15;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Telugu", sans-serif;
 }
 
 body {
@@ -92,4 +92,14 @@ body {
   --color-brand-700: #4338ca;
   --color-brand-800: #3730a3;
   background: #f1f5f9;
+}
+
+/* Telugu: keep the page hidden for a moment until it is translated (no English flash). */
+html[data-lang="te"]:not([data-tr]) body {
+  visibility: hidden;
+}
+
+/* Telugu letters: use the bundled font so they look right on every phone. */
+html[lang="te"] body {
+  font-family: "Noto Sans Telugu", system-ui, -apple-system, Roboto, sans-serif;
 }

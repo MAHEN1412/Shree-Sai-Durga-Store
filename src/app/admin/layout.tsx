@@ -5,6 +5,7 @@ import { NewOrderAlerts } from "@/components/admin/NewOrderAlerts";
 import { getAppKind } from "@/lib/server/appKind";
 import { headers } from "next/headers";
 import { appBuildFromUserAgent } from "@/lib/appKind";
+import { LangSwitch } from "@/components/LangSwitch";
 
 export const metadata = { title: { default: "Admin", template: "%s · Admin" } };
 
@@ -25,7 +26,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               {appBuild > 0 && ` · app v1.0.${appBuild}`}
             </div>
           </div>
-          <div className="ml-auto flex items-center gap-1 md:hidden">
+          <LangSwitch className="ml-auto text-slate-200 md:hidden" />
+          <div className="flex items-center gap-1 md:hidden">
             {!inAdminApp && (
               <Link href="/" className="rounded-md px-2 py-1 text-xs text-slate-300 hover:bg-white/10">
                 Shop ↗
@@ -38,6 +40,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </div>
         <AdminSidebarNav isSuper={isSuper} />
         <div className="mt-4 hidden space-y-1 px-3 md:block">
+          <LangSwitch className="mx-3 mb-2 text-slate-200" />
           {!inAdminApp && (
             <Link href="/" className="block rounded-lg px-3 py-2 text-sm text-slate-400 hover:bg-white/10">
               View shop ↗

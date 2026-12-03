@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createPublicClient } from "@/lib/supabase/public";
 import { BottomNav, CartLink, HeaderAccountLinks } from "@/components/ShopNav";
 import { LiveCatalogRefresh } from "@/components/LiveCatalogRefresh";
+import { LangSwitch } from "@/components/LangSwitch";
 import type { Settings } from "@/lib/types";
 
 /**
@@ -24,6 +25,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
             </div>
           </Link>
           <nav className="ml-auto flex items-center gap-1 text-sm">
+            <LangSwitch className="mr-1" />
             <HeaderAccountLinks />
             <CartLink />
           </nav>
