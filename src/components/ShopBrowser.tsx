@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { ProductCard } from "./ProductCard";
 import { OfferStrip } from "./OfferStrip";
 import { useLiveProducts } from "@/lib/useLiveProducts";
+import { subRank } from "@/lib/subOrder";
 import type { Category, Offer, Product } from "@/lib/types";
 
 /** Home: search, category icons, offer banners, then one row of products per category. */
@@ -20,13 +21,28 @@ export function ShopBrowser({
   const products = useLiveProducts(initialProducts);
   const [cat, setCat] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  const [sub, setSub] = useState<string | null>(null);
   const catIcon = useMemo(() => new Map(categories.map((c) => [c.id, c.icon])), [categories]);
   const term = q.trim().toLowerCase();
 
   const filtered = useMemo(
-    () => products.filter((p) => (!cat || p.category_id === cat) && (!term || p.name.toLowerCase().includes(term))),
-    [products, cat, term],
+    () =>
+      products.filter(
+        (p) =>
+          (!cat || p.category_id === cat) &&
+          (!sub || p.subcategory === sub) &&
+          (!term || p.name.toLowerCase().includes(term) || (p.subcategory ?? "").toLowerCase().includes(term)),
+      ),
+    [products, cat, sub, term],
   );
+  const subs = useMemo(
+    () => (cat ? [...new Set(products.filter((p) => p.category_id === cat && p.subcategory).map((p) => p.subcategory!))].sort((a, b) => subRank(a) - subRank(b)) : []),
+    [products, cat],
+  );
+  const openCat = (id: string | null) => {
+    setCat(id);
+    setSub(null);
+  };
   const card = (p: Product) => <ProductCard key={p.id} product={p} icon={p.category_id ? catIcon.get(p.category_id) : null} />;
 
   return (
@@ -46,11 +62,22 @@ export function ShopBrowser({
 
       {/* Category icons */}
       <div className="-mx-4 flex gap-1 overflow-x-auto border-b border-stone-200 px-3">
-        <CatTab active={!cat} onClick={() => setCat(null)} icon="🛍️" label="All" />
-        {categories.map((c) => (
-          <CatTab key={c.id} active={cat === c.id} onClick={() => setCat(c.id)} icon={c.icon || "🛒"} label={c.name} />
-        ))}
+        <CatTab active={!cat} onClick={() => openCat(null)} icon="🛍️" label="All" />
+        {categories
+          .filter((c) => products.some((p) => p.category_id === c.id))
+          .map((c) => (
+            <CatTab key={c.id} active={cat === c.id} onClick={() => openCat(c.id)} icon={c.icon || "🛒"} label={c.name} />
+          ))}
       </div>
+
+      {subs.length > 1 && !term && (
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          <SubChip active={!sub} onClick={() => setSub(null)} label="All" />
+          {subs.map((s) => (
+            <SubChip key={s} active={sub === s} onClick={() => setSub(s)} label={s} />
+          ))}
+        </div>
+      )}
 
       {term || cat ? (
         filtered.length === 0 ? (
@@ -70,7 +97,7 @@ export function ShopBrowser({
                   <h2 className="text-lg font-bold">
                     {c.icon} {c.name}
                   </h2>
-                  <button onClick={() => setCat(c.id)} className="text-sm font-semibold text-brand-700">
+                  <button onClick={() => openCat(c.id)} className="text-sm font-semibold text-brand-700">
                     See all ›
                   </button>
                 </div>
@@ -113,6 +140,19 @@ function CatTab({ active, onClick, icon, label }: { active: boolean; onClick: ()
         {icon}
       </span>
       <span className="line-clamp-2 text-center text-[11px] leading-tight">{label}</span>
+    </button>
+  );
+}
+
+function SubChip({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-sm ${
+        active ? "border-brand-700 bg-brand-700 text-white" : "border-stone-300 bg-white text-stone-700"
+      }`}
+    >
+      {label}
     </button>
   );
 }

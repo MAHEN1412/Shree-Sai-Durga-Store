@@ -13,6 +13,7 @@ const MAIN: Item[] = [
   { href: "/admin/inventory", label: "Stock", icon: "📋" },
 ];
 const MORE: Item[] = [
+  { href: "/admin/pricelist", label: "Price list", icon: "₹" },
   { href: "/admin/photos", label: "Photos", icon: "📷" },
   { href: "/admin/reports", label: "Reports", icon: "📈" },
   { href: "/admin/offers", label: "Offers", icon: "🎁" },

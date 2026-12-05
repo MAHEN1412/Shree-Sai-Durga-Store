@@ -13,9 +13,11 @@ export function CatalogLoader({ count }: { count: number }) {
         <p className="font-semibold">
           Done: {state.added} added, {state.updated} updated.
         </p>
-        <p className="text-sm text-stone-500">Next: take real photos of the items, and check stock counts.</p>
-        <div className="flex justify-center gap-2">
-          <Link href="/admin/photos" className="btn btn-primary">📷 Take photos</Link>
+        {!!state.drafts && <p className="text-sm text-stone-600">{state.drafts} hidden items added to the Price list.</p>}
+        <p className="text-sm text-stone-500">Next: set prices in the Price list, take photos, and check stock.</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Link href="/admin/pricelist" className="btn btn-primary">₹ Price list</Link>
+          <Link href="/admin/photos" className="btn btn-outline">📷 Take photos</Link>
           <Link href="/admin/inventory" className="btn btn-outline">Stock</Link>
         </div>
       </div>
@@ -24,7 +26,7 @@ export function CatalogLoader({ count }: { count: number }) {
   return (
     <form action={action} className="card space-y-4 p-4">
       <div>
-        <label className="label">Starting stock for each new item</label>
+        <label className="label">Starting stock for each priced item ({count} items)</label>
         <input name="stock" type="number" min={0} defaultValue={10} className="input max-w-[140px]" />
         <p className="mt-1 text-xs text-stone-500">Set 0 if you will count first. You can change each item later in Stock.</p>
       </div>
@@ -33,7 +35,7 @@ export function CatalogLoader({ count }: { count: number }) {
       </label>
       {state && "error" in state && <p className="text-sm text-red-600">{state.error}</p>}
       <button className="btn btn-primary w-full py-3" disabled={pending}>
-        {pending ? "Adding…" : `Add ${count} common items`}
+        {pending ? "Adding… (takes up to a minute)" : "Set up full catalogue"}
       </button>
       <p className="text-xs text-stone-500">Items you already have (same name and pack size) only get the new prices. Nothing is deleted.</p>
     </form>

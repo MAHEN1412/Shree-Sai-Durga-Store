@@ -1,44 +1,41 @@
 import { requireAdminPage } from "@/lib/server/admin";
 import { CatalogLoader } from "@/components/admin/CatalogLoader";
-import { CATALOG, CATALOG_CATEGORIES } from "@/lib/catalog";
-import { rupees } from "@/lib/format";
+import { CATALOG } from "@/lib/catalog";
+import { MASTER_CATALOG } from "@/lib/masterCatalog";
 
-export const metadata = { title: "Common items" };
+export const metadata = { title: "Full catalogue" };
 
 export default async function CatalogPage() {
   await requireAdminPage();
+  const total = MASTER_CATALOG.reduce((n, c) => n + c.subs.reduce((m, s) => m + s.items.length, 0), 0);
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div>
-        <h1 className="text-2xl font-bold">Add common items</h1>
+        <h1 className="text-2xl font-bold">Set up full catalogue</h1>
         <p className="text-sm text-stone-500">
-          {CATALOG.length} popular kirana items with today&apos;s usual prices. Check each price against the MRP on your
-          pack, and change any that differ.
+          Adds {MASTER_CATALOG.length} categories with their sub-categories, {CATALOG.length} common branded items with prices
+          (shown in the shop), and {total} more products as hidden items. Then open the Price list, type prices and tick Show
+          for what you stock.
         </p>
       </div>
       <CatalogLoader count={CATALOG.length} />
-      {CATALOG_CATEGORIES.map((c) => {
-        const items = CATALOG.filter((i) => i.cat === c.name);
-        if (!items.length) return null;
-        return (
-          <section key={c.name} className="card divide-y divide-stone-100">
-            <h2 className="px-4 py-2.5 font-semibold">
-              {c.icon} {c.name}
-            </h2>
-            {items.map((i) => (
-              <div key={i.name + i.unit} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
-                <span className="min-w-0">
-                  {i.name} <span className="text-stone-400">· {i.unit}</span>
-                </span>
-                <span className="shrink-0 text-right">
-                  <b>{rupees(i.price)}</b>
-                  {i.mrp && i.mrp > i.price && <span className="ml-1 text-xs text-stone-400 line-through">{rupees(i.mrp)}</span>}
-                </span>
-              </div>
+      {MASTER_CATALOG.map((c) => (
+        <details key={c.name} className="card p-4">
+          <summary className="cursor-pointer font-semibold">
+            {c.icon} {c.name}{" "}
+            <span className="text-sm font-normal text-stone-500">
+              ({c.subs.reduce((m, s) => m + s.items.length, 0)})
+            </span>
+          </summary>
+          <div className="mt-2 space-y-2 text-sm">
+            {c.subs.map((s) => (
+              <p key={s.name}>
+                <b>{s.name}:</b> <span className="text-stone-600">{s.items.join(", ")}</span>
+              </p>
             ))}
-          </section>
-        );
-      })}
+          </div>
+        </details>
+      ))}
     </div>
   );
 }

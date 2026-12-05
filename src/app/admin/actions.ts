@@ -103,6 +103,8 @@ export async function saveProduct(_prev: ActionResult | null, form: FormData): P
       barcode: str(form.get("barcode")),
       cost_price: num(form.get("cost_price")),
     };
+    const sub = str(form.get("subcategory"));
+    if (sub) (row as Record<string, unknown>).subcategory = sub;
     if (!row.name) throw new Error("Product name is required");
     if (row.price == null || row.price < 0) throw new Error("Enter a valid price");
     if (row.stock_qty < 0) throw new Error("Stock can't be negative");
@@ -450,60 +452,155 @@ export async function setShopOpen(open: boolean): Promise<ActionResult> {
 
 // ------------------------------------------------------------------ starter catalog & photos
 
-/** Adds the common-items catalog. Existing items with the same name + pack size get the new prices; nothing is deleted. */
-export async function loadStarterCatalog(_prev: ActionResult | null, form: FormData): Promise<ActionResult & { added?: number; updated?: number }> {
+/**
+ * Sets up the full catalogue:
+ *  1. the 24 master categories (in order) + extra ones,
+ *  2. moves products from the first-setup categories into them,
+ *  3. adds/updates the 60 priced common items (shown in the shop),
+ *  4. adds every master-list product as a HIDDEN draft (price 0) — the owner prices
+ *     and shows them in Admin → Price list.
+ * Nothing is deleted. Running it again only adds what is missing.
+ */
+export async function loadStarterCatalog(
+  _prev: ActionResult | null,
+  form: FormData,
+): Promise<ActionResult & { added?: number; updated?: number; drafts?: number }> {
   try {
     const supabase = await requireAdminAction();
-    const { CATALOG, CATALOG_CATEGORIES, SAMPLE_PRODUCT_NAMES } = await import("@/lib/catalog");
+    const { CATALOG, SAMPLE_PRODUCT_NAMES, EXTRA_CATEGORIES, OLD_CATEGORY_MOVES } = await import("@/lib/catalog");
+    const { MASTER_CATALOG } = await import("@/lib/masterCatalog");
     const stock = Math.max(0, Math.floor(Number(form.get("stock") ?? 0)) || 0);
     const hideSamples = form.get("hide_samples") === "on";
+    const lc = (x: string) => x.trim().toLowerCase();
 
-    // 1. categories
-    const { data: cats, error: ce } = await supabase.from("categories").select("id,name,sort_order");
+    // 1. categories in the owner's order
+    type Cat = { id: string; name: string; is_active: boolean };
+    const { data: cats, error: ce } = await supabase.from("categories").select("id,name,is_active");
     if (ce) throw ce;
-    const catId = new Map((cats ?? []).map((c: { id: string; name: string }) => [c.name.toLowerCase(), c.id]));
-    let sort = Math.max(0, ...(cats ?? []).map((c: { sort_order: number }) => Number(c.sort_order) || 0));
-    const missing = CATALOG_CATEGORIES.filter((c) => !catId.has(c.name.toLowerCase()));
-    if (missing.length) {
-      const { data: made, error } = await supabase
-        .from("categories")
-        .insert(missing.map((c) => ({ name: c.name, icon: c.icon, sort_order: ++sort, is_active: true })))
-        .select("id,name");
-      if (error) throw error;
-      made?.forEach((c: { id: string; name: string }) => catId.set(c.name.toLowerCase(), c.id));
+    const catId = new Map((cats as Cat[] ?? []).map((c) => [lc(c.name), c.id]));
+    const wanted = [...MASTER_CATALOG.map((c) => ({ name: c.name, icon: c.icon })), ...EXTRA_CATEGORIES];
+    for (const [i, c] of wanted.entries()) {
+      const id = catId.get(lc(c.name));
+      if (id) {
+        const { error } = await supabase.from("categories").update({ sort_order: i + 1, icon: c.icon, is_active: true }).eq("id", id);
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase
+          .from("categories")
+          .insert({ name: c.name, icon: c.icon, sort_order: i + 1, is_active: true })
+          .select("id")
+          .single();
+        if (error) throw error;
+        catId.set(lc(c.name), data.id);
+      }
     }
 
-    // 2. products
-    const { data: existing, error: pe } = await supabase.from("products").select("id,name,unit");
+    // 2. products from the first-setup categories → new categories
+    type Row = { id: string; name: string; unit: string | null; category_id: string | null };
+    const { data: existing, error: pe } = await supabase.from("products").select("id,name,unit,category_id");
     if (pe) throw pe;
-    const key = (n: string, u: string) => `${n.trim().toLowerCase()}|${u.trim().toLowerCase()}`;
-    const have = new Map((existing ?? []).map((p: { id: string; name: string; unit: string | null }) => [key(p.name, p.unit ?? ""), p.id]));
+    const products = (existing ?? []) as Row[];
+    const oldById = new Map((cats as Cat[] ?? []).map((c) => [c.id, c.name]));
+    for (const p of products) {
+      const oldName = p.category_id ? oldById.get(p.category_id) : undefined;
+      const move = oldName ? OLD_CATEGORY_MOVES[oldName] : undefined;
+      if (!move) continue;
+      const to = catId.get(lc(move(p.name)));
+      if (!to || to === p.category_id) continue;
+      const { error } = await supabase.from("products").update({ category_id: to }).eq("id", p.id);
+      if (error) throw error;
+      p.category_id = to;
+    }
+    // Old categories now unused are hidden (kept so nothing breaks).
+    for (const oldName of Object.keys(OLD_CATEGORY_MOVES)) {
+      const id = catId.get(lc(oldName));
+      if (id && !products.some((p) => p.category_id === id)) {
+        await supabase.from("categories").update({ is_active: false }).eq("id", id);
+      }
+    }
 
-    const toInsert = [];
+    // 3. priced common items
+    const key = (n: string, u: string | null) => `${lc(n)}|${lc(u ?? "")}`;
+    const have = new Map(products.map((p) => [key(p.name, p.unit), p.id]));
+    const insertPriced = [];
     let updated = 0;
     for (const it of CATALOG) {
-      const category_id = catId.get(it.cat.toLowerCase()) ?? null;
+      const category_id = catId.get(lc(it.cat)) ?? null;
       const id = have.get(key(it.name, it.unit));
       if (id) {
-        const { error } = await supabase.from("products").update({ price: it.price, mrp: it.mrp, category_id }).eq("id", id);
+        const { error } = await supabase
+          .from("products")
+          .update({ price: it.price, mrp: it.mrp, category_id, subcategory: it.sub })
+          .eq("id", id);
         if (error) throw error;
         updated++;
       } else {
-        toInsert.push({ name: it.name, unit: it.unit, price: it.price, mrp: it.mrp, category_id, stock_qty: stock, low_stock_at: 5, is_active: true });
+        insertPriced.push({
+          name: it.name, unit: it.unit, price: it.price, mrp: it.mrp, category_id, subcategory: it.sub,
+          stock_qty: stock, low_stock_at: 5, is_active: true,
+        });
       }
     }
-    if (toInsert.length) {
-      const { error } = await supabase.from("products").insert(toInsert);
+    if (insertPriced.length) {
+      const { error } = await supabase.from("products").insert(insertPriced);
       if (error) throw error;
     }
 
-    // 3. hide the demo products from the first setup (kept for old orders)
+    // 4. master list → hidden drafts (skip names already in that category)
+    const namesIn = new Set(products.map((p) => `${p.category_id}|${lc(p.name)}`));
+    insertPriced.forEach((p) => namesIn.add(`${p.category_id}|${lc(p.name)}`));
+    const drafts = [];
+    for (const c of MASTER_CATALOG) {
+      const category_id = catId.get(lc(c.name))!;
+      for (const s of c.subs) {
+        for (const name of s.items) {
+          const k = `${category_id}|${lc(name)}`;
+          if (namesIn.has(k)) continue;
+          namesIn.add(k);
+          drafts.push({ name, unit: "", price: 0, category_id, subcategory: s.name, stock_qty: 0, low_stock_at: 5, is_active: false });
+        }
+      }
+    }
+    for (let i = 0; i < drafts.length; i += 200) {
+      const { error } = await supabase.from("products").insert(drafts.slice(i, i + 200));
+      if (error) throw error;
+    }
+
     if (hideSamples) {
       await supabase.from("products").update({ is_active: false }).in("name", SAMPLE_PRODUCT_NAMES).is("image_url", null);
     }
 
-    done(["/", "/admin/products", "/admin/inventory", "/admin/photos"]);
-    return { ok: true, added: toInsert.length, updated };
+    done(["/", "/products", "/admin/products", "/admin/inventory", "/admin/photos", "/admin/pricelist"]);
+    return { ok: true, added: insertPriced.length, updated, drafts: drafts.length };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : (e as { message?: string })?.message ?? String(e);
+    if (/subcategory/i.test(msg)) {
+      return { error: "Database needs one update first: Supabase → SQL Editor → paste supabase/schema.sql → Run. Then tap this button again." };
+    }
+    return fail(e);
+  }
+}
+
+/** Quick edit from the Price list screen. */
+export async function quickUpdateProduct(
+  id: string,
+  v: { unit: string; price: number | null; mrp: number | null; stock_qty: number | null; is_active: boolean },
+): Promise<ActionResult> {
+  try {
+    const supabase = await requireAdminAction();
+    if (v.price == null || !(v.price >= 0)) throw new Error("Enter a valid price");
+    if (v.is_active && v.price <= 0) throw new Error("Enter a price before showing it in the shop");
+    if (v.stock_qty != null && v.stock_qty < 0) throw new Error("Stock can't be negative");
+    const row: Record<string, unknown> = {
+      unit: v.unit.trim(),
+      price: v.price,
+      mrp: v.mrp,
+      is_active: v.is_active,
+    };
+    if (v.stock_qty != null) row.stock_qty = Math.floor(v.stock_qty);
+    const { error } = await supabase.from("products").update(row).eq("id", id);
+    if (error) throw error;
+    return done(["/", "/products", "/admin/products", "/admin/inventory", "/admin/pricelist"]);
   } catch (e) {
     return fail(e);
   }

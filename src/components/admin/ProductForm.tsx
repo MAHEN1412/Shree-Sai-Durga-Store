@@ -5,6 +5,9 @@ import { useActionState, useState } from "react";
 import { saveProduct } from "@/app/admin/actions";
 import { uploadProductPhoto } from "@/lib/client/photo";
 import type { Category, Product } from "@/lib/types";
+import { MASTER_CATALOG } from "@/lib/masterCatalog";
+
+const SUBCATEGORIES = [...new Set(MASTER_CATALOG.flatMap((c) => c.subs.map((s) => s.name)))];
 
 export function ProductForm({ product, categories }: { product?: Product; categories: Category[] }) {
   const [state, action, pending] = useActionState(saveProduct, null);
@@ -71,6 +74,15 @@ export function ProductForm({ product, categories }: { product?: Product; catego
                 </option>
               ))}
             </select>
+          </div>
+          <div>
+            <label className="label">Sub-category</label>
+            <input name="subcategory" list="subcats" defaultValue={product?.subcategory ?? ""} className="input" placeholder="e.g. Milk, Biscuits, Tea" />
+            <datalist id="subcats">
+              {SUBCATEGORIES.map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
           </div>
           <div>
             <label className="label">Pack size / unit *</label>

@@ -71,6 +71,8 @@ create index if not exists products_category_idx on public.products (category_id
 alter table public.products add column if not exists sku text;          -- your own item code
 alter table public.products add column if not exists barcode text;      -- printed barcode number
 alter table public.products add column if not exists cost_price numeric(10,2) check (cost_price >= 0);  -- what you pay the supplier
+alter table public.products add column if not exists subcategory text;  -- e.g. "Milk", "Curd & Yogurt" inside Milk & Dairy
+create index if not exists products_subcategory_idx on public.products (category_id, subcategory);
 
 -- Offers: a coupon code (code is set) and/or a banner on the home page (show_banner).
 create table if not exists public.offers (

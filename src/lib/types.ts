@@ -47,6 +47,7 @@ export type Product = {
   sku: string | null;
   barcode: string | null;
   cost_price: number | null;
+  subcategory?: string | null;
   updated_at?: string;
 };
 

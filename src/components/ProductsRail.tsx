@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { ProductCard } from "./ProductCard";
 import { useLiveProducts } from "@/lib/useLiveProducts";
+import { subRank } from "@/lib/subOrder";
 import type { Category, Product } from "@/lib/types";
 
 /** Products tab: categories down the left side, that category's products on the right. */
@@ -45,13 +46,30 @@ export function ProductsRail({ categories, initialProducts }: { categories: Cate
         {items.length === 0 ? (
           <p className="py-16 text-center text-stone-500">No products found.</p>
         ) : (
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-            {items.map((p) => (
-              <ProductCard key={p.id} product={p} icon={current?.icon} />
-            ))}
-          </div>
+          groupBySub(items).map(([sub, list]) => (
+            <section key={sub} className="space-y-2">
+              {sub && <h2 className="pt-1 text-sm font-bold text-stone-700">{sub}</h2>}
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+                {list.map((p) => (
+                  <ProductCard key={p.id} product={p} icon={current?.icon} />
+                ))}
+              </div>
+            </section>
+          ))
         )}
       </div>
     </div>
   );
+}
+
+/** Keeps the owner's sub-category order (first seen), items without one last. */
+function groupBySub(items: Product[]): [string, Product[]][] {
+  const m = new Map<string, Product[]>();
+  for (const p of items) {
+    const k = p.subcategory ?? "";
+    m.set(k, [...(m.get(k) ?? []), p]);
+  }
+  const named = [...m].filter(([k]) => k).sort((a, b) => subRank(a[0]) - subRank(b[0]));
+  const rest = m.get("");
+  return rest ? [...named, [named.length ? "More" : "", rest]] : named;
 }

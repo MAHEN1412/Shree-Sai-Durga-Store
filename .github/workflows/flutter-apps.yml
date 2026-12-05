@@ -51,7 +51,7 @@ jobs:
           mkdir -p ../apk
           for KIND in customer admin; do
             dart run flutter_launcher_icons -f icons-$KIND.yaml
-            SSD_APP_KIND=$KIND SSD_BUILD=$BUILD flutter build apk --release \
+            SSD_APP_KIND=$KIND SSD_BUILD=$BUILD flutter build apk --release --target-platform android-arm,android-arm64 \
               --dart-define=APP_KIND=$KIND --dart-define=SITE_URL=$SITE_URL --dart-define=BUILD=$BUILD
             if [ "$KIND" = admin ]; then NAME=SSD-Admin; else NAME=SSD-Kirana-customer; fi
             cp build/app/outputs/flutter-apk/app-release.apk ../apk/$NAME.apk
