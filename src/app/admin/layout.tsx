@@ -6,11 +6,17 @@ import { getAppKind } from "@/lib/server/appKind";
 import { headers } from "next/headers";
 import { appBuildFromUserAgent } from "@/lib/appKind";
 import { LangSwitch } from "@/components/LangSwitch";
+import { AutoCatalogSetup } from "@/components/admin/AutoCatalogSetup";
 
 export const metadata = { title: { default: "Admin", template: "%s · Admin" } };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { profile, isSuper } = await requireAdminPage();
+  const { profile, isSuper, supabase } = await requireAdminPage();
+  // Full catalogue not in the shop yet? It is added automatically (under this admin's login).
+  const { count: catalogueCats } = await supabase
+    .from("categories")
+    .select("id", { count: "exact", head: true })
+    .eq("name", "Personal Care & Hygiene");
   const inAdminApp = (await getAppKind()) === "admin";
   const appBuild = appBuildFromUserAgent((await headers()).get("user-agent"));
 
@@ -52,6 +58,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </div>
       </aside>
       <main className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-6 print:p-0">
+        {!catalogueCats && <AutoCatalogSetup />}
         <NewOrderAlerts />
         {children}
       </main>

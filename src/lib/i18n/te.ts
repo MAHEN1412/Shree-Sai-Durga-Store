@@ -6,6 +6,10 @@
  */
 export const TE: Record<string, string> = {
   // ── Navigation ──
+  "⏳ Adding all catalogue products to your shop…": "⏳ అన్ని కేటలాగ్ వస్తువులు మీ షాప్‌లో చేర్చబడుతున్నాయి…",
+  "This happens once and takes about a minute. Please keep this screen open.": "ఇది ఒక్కసారే జరుగుతుంది, సుమారు ఒక నిమిషం పడుతుంది. ఈ స్క్రీన్ తెరిచే ఉంచండి.",
+  "60 items with prices are now in the shop. The rest are in the Price list: type a price and tick Show.": "ధరలు ఉన్న 60 వస్తువులు ఇప్పుడు షాప్‌లో ఉన్నాయి. మిగతావి ధరల జాబితాలో ఉన్నాయి: ధర టైప్ చేసి Show టిక్ చేయండి.",
+  "₹ Open Price list": "₹ ధరల జాబితా తెరవండి",
   "Milk & Dairy": "పాలు & పాల ఉత్పత్తులు",
   "Ghee & Cooking Oils": "నెయ్యి & వంట నూనెలు",
   "Rice & Rice Products": "బియ్యం & బియ్యం ఉత్పత్తులు",
@@ -708,6 +712,7 @@ export const TE_PATTERNS: [string, string][] = [
   ["{} sold", "{0} అమ్ముడైనవి"],
   ["Coupon {}: {}", "కూపన్ {0}: {1}"],
   ["{} new", "{0} కొత్తవి"],
+  ["✅ Catalogue added: {} products", "✅ కేటలాగ్ చేర్చబడింది: {0} వస్తువులు"],
   ["{} hidden items added to the Price list.", "{0} దాచిన వస్తువులు ధరల జాబితాలో చేర్చబడ్డాయి."],
   ["Starting stock for each priced item ({} items)", "ధర ఉన్న ప్రతి వస్తువుకు ప్రారంభ స్టాక్ ({0} వస్తువులు)"],
   ["Save {}", "{0} ఆదా"],
