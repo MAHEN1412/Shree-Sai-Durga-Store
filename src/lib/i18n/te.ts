@@ -6,6 +6,16 @@
  */
 export const TE: Record<string, string> = {
   // ── Navigation ──
+  "⚡ Quick photos": "⚡ త్వరిత ఫోటోలు",
+  "Take photo": "ఫోటో తీయండి",
+  "Skip ⏭": "వదిలేయి ⏭",
+  "Finding photos…": "ఫోటోలు వెతుకుతోంది…",
+  "Tap the photo that matches. If none match, take a photo or skip.": "సరిపోయే ఫోటో నొక్కండి. ఏదీ సరిపోకపోతే ఫోటో తీయండి లేదా వదిలేయండి.",
+  "No ready photos. Take a photo, or search just the brand name.": "రెడీ ఫోటోలు లేవు. ఫోటో తీయండి, లేదా బ్రాండ్ పేరుతో మాత్రమే వెతకండి.",
+  "Back to Photos": "ఫోటోలకు తిరిగి",
+  "Ready photos: Open Food Facts contributors, CC BY-SA.": "రెడీ ఫోటోలు: Open Food Facts, CC BY-SA.",
+  "Photo search is not reachable right now. Check internet and try again.": "ఫోటో సెర్చ్ ఇప్పుడు అందుబాటులో లేదు. ఇంటర్నెట్ చూసి మళ్ళీ ప్రయత్నించండి.",
+  "Could not save this photo. Try another one.": "ఈ ఫోటో సేవ్ కాలేదు. వేరేది ప్రయత్నించండి.",
   "🔎 Find photo": "🔎 ఫోటో వెతకండి",
   "Close": "మూసివేయి",
   "Search": "వెతుకు",
@@ -764,6 +774,9 @@ export const TE_PATTERNS: [string, string][] = [
   ["{} sold", "{0} అమ్ముడైనవి"],
   ["Coupon {}: {}", "కూపన్ {0}: {1}"],
   ["{} new", "{0} కొత్తవి"],
+  ["⚡ Quick photo mode — {} items, one by one", "⚡ త్వరిత ఫోటో మోడ్ — {0} వస్తువులు, ఒక్కొక్కటిగా"],
+  ["All done — {} photos added", "పూర్తయింది — {0} ఫోటోలు జోడించబడ్డాయి"],
+  ["✓ {} saved", "✓ {0} సేవ్ అయ్యాయి"],
   ["Not enough wallet balance. You can use up to {}", "వాలెట్‌లో సరిపడా బ్యాలెన్స్ లేదు. మీరు {0} వరకు వాడవచ్చు"],
   ["Balance {} · after this order {}", "బ్యాలెన్స్ {0} · ఈ ఆర్డర్ తర్వాత {1}"],
   ["Khata: {} will be added to your due", "ఖాతా: {0} మీ బాకీకి జోడించబడుతుంది"],

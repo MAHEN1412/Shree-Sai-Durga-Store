@@ -27,6 +27,11 @@ export default async function PhotosPage({ searchParams }: { searchParams: Promi
           automatically), or <b>🔎 Find photo</b> to pick a ready photo from Open Food Facts, the free public product database.
         </p>
       </div>
+      {missing.length > 0 && (
+        <Link href="/admin/photos/quick" className="block rounded-xl bg-indigo-600 p-4 text-center font-semibold text-white">
+          ⚡ Quick photo mode — {missing.length} items, one by one
+        </Link>
+      )}
       <div className="flex gap-2 text-sm">
         <Link href="/admin/photos" className={`rounded-full border px-3 py-1 ${!all ? "border-slate-900 bg-slate-900 text-white" : "bg-white"}`}>
           Without photo ({missing.length})

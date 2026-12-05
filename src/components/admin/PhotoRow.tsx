@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { findProductPhotos, setProductImage, saveFoundPhoto } from "@/app/admin/actions";
+import { setProductImage } from "@/app/admin/actions";
+import { savePickedPhoto, searchPhotos, searchWords } from "@/lib/client/openFoodFacts";
 import { uploadProductPhoto } from "@/lib/client/photo";
 import { ProductImage } from "@/components/ProductCard";
 
@@ -13,7 +14,7 @@ export function PhotoRow({ p }: { p: { id: string; name: string; unit: string | 
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [found, setFound] = useState<Found[] | null>(null);
-  const [query, setQuery] = useState(p.name);
+  const [query, setQuery] = useState(searchWords(p.name));
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -37,20 +38,27 @@ export function PhotoRow({ p }: { p: { id: string; name: string; unit: string | 
   async function search(q = query) {
     setBusy("Searching…");
     setErr(null);
-    const r = await findProductPhotos(q);
-    setBusy(null);
-    if ("error" in r) return setErr(r.error ?? "Search failed");
-    setFound(r.photos);
+    try {
+      setFound(await searchPhotos(q));
+    } catch (x) {
+      setErr((x as Error).message);
+      setFound([]);
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function pick(f: Found) {
     setBusy("Saving…");
     setErr(null);
-    const r = await saveFoundPhoto(p.id, f.image);
-    setBusy(null);
-    if ("error" in r) return setErr(r.error);
-    setUrl(r.url ?? f.image);
-    setFound(null);
+    try {
+      setUrl(await savePickedPhoto(p.id, f.image));
+      setFound(null);
+    } catch (x) {
+      setErr((x as Error).message);
+    } finally {
+      setBusy(null);
+    }
   }
 
   return (
