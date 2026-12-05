@@ -53,6 +53,8 @@ export const TE: Record<string, string> = {
   "Snacks & Biscuits": "స్నాక్స్ & బిస్కెట్లు",
   "Masala & Spices": "మసాలా & దినుసులు",
   "Cleaning & Household": "క్లీనింగ్ & ఇంటి సామాగ్రి",
+  "Tea & Coffee": "టీ & కాఫీ",
+  "Personal Care": "వ్యక్తిగత సంరక్షణ",
 
   // ── Shop ──
   "The shop is closed right now. You can browse, but ordering is paused.":
@@ -338,6 +340,25 @@ export const TE: Record<string, string> = {
   "⬆ Import CSV": "⬆ CSV ఇంపోర్ట్",
   "The first row must have at least the columns: name, price": "మొదటి వరుసలో కనీసం name, price కాలమ్‌లు ఉండాలి",
 
+  // ── Admin: photos & common items ──
+  Photos: "ఫోటోలు",
+  "📷 Photos": "📷 ఫోటోలు",
+  "+ Common items": "+ సాధారణ వస్తువులు",
+  "Product photos": "వస్తువుల ఫోటోలు",
+  "Real photos make customers trust the shop. Put the item on a plain, bright surface, tap the camera, and the photo is cropped and saved automatically.":
+    "అసలు ఫోటోలు కస్టమర్లకు నమ్మకం ఇస్తాయి. వస్తువును సాదా, వెలుతురు ఉన్న చోట పెట్టి, కెమెరా నొక్కండి — ఫోటో ఆటోమేటిక్‌గా కట్ చేసి సేవ్ అవుతుంది.",
+  "📷 Take photo": "📷 ఫోటో తీయండి",
+  "✓ Retake": "✓ మళ్ళీ తీయండి",
+  "Every product has a photo. 🎉": "అన్ని వస్తువులకూ ఫోటో ఉంది. 🎉",
+  "📷 Take photos": "📷 ఫోటోలు తీయండి",
+  "Add common items": "సాధారణ వస్తువులు జోడించండి",
+  "Starting stock for each new item": "ప్రతి కొత్త వస్తువుకు ప్రారంభ స్టాక్",
+  "Set 0 if you will count first. You can change each item later in Stock.": "ముందు లెక్కపెట్టాలంటే 0 పెట్టండి. తర్వాత స్టాక్‌లో మార్చవచ్చు.",
+  "Hide the 10 sample products from the first setup": "మొదటి సెటప్‌లోని 10 నమూనా వస్తువులను దాచు",
+  "Items you already have (same name and pack size) only get the new prices. Nothing is deleted.":
+    "ఇప్పటికే ఉన్న వస్తువులకు (అదే పేరు, ప్యాక్ సైజు) కొత్త ధరలు మాత్రమే. ఏదీ తొలగించబడదు.",
+  "Next: take real photos of the items, and check stock counts.": "తర్వాత: వస్తువుల అసలు ఫోటోలు తీసి, స్టాక్ లెక్కలు చూడండి.",
+
   // ── Admin: stock ──
   "Stock history": "స్టాక్ చరిత్ర",
   "📜 Stock history": "📜 స్టాక్ చరిత్ర",
@@ -542,6 +563,10 @@ export const TE_PATTERNS: [string, string][] = [
   ["{} sold", "{0} అమ్ముడైనవి"],
   ["Coupon {}: {}", "కూపన్ {0}: {1}"],
   ["{} new", "{0} కొత్తవి"],
+  ["Save {}", "{0} ఆదా"],
+  ["Without photo ({})", "ఫోటో లేనివి ({0})"],
+  ["Add {} common items", "{0} సాధారణ వస్తువులు జోడించండి"],
+  ["{} popular kirana items with today's usual prices. Check each price against the MRP on your pack, and change any that differ.", "నేటి సాధారణ ధరలతో {0} ప్రసిద్ధ కిరాణా వస్తువులు. ప్రతి ధరను మీ ప్యాక్ MRPతో సరిచూసి, తేడా ఉంటే మార్చండి."],
   ["{} orders", "{0} ఆర్డర్లు"],
   ["Last {} days", "గత {0} రోజులు"],
   ["{} items have no cost price", "{0} వస్తువులకు కొనుగోలు ధర లేదు"],

@@ -3,21 +3,8 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { saveProduct } from "@/app/admin/actions";
-import { createClient } from "@/lib/supabase/client";
+import { uploadProductPhoto } from "@/lib/client/photo";
 import type { Category, Product } from "@/lib/types";
-
-/** Shrinks a photo to max 800px wide JPEG before upload, so it loads fast on mobile data. */
-async function compress(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 800 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not read image"))), "image/jpeg", 0.82),
-  );
-}
 
 export function ProductForm({ product, categories }: { product?: Product; categories: Category[] }) {
   const [state, action, pending] = useActionState(saveProduct, null);
@@ -31,12 +18,7 @@ export function ProductForm({ product, categories }: { product?: Product; catego
     setUploading(true);
     setUploadError(null);
     try {
-      const blob = await compress(file);
-      const supabase = createClient();
-      const path = `products/${crypto.randomUUID()}.jpg`;
-      const { error } = await supabase.storage.from("product-images").upload(path, blob, { contentType: "image/jpeg" });
-      if (error) throw error;
-      setImageUrl(supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl);
+      setImageUrl(await uploadProductPhoto(file));
     } catch (err) {
       setUploadError((err as Error).message);
     } finally {

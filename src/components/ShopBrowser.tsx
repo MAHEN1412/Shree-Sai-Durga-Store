@@ -32,6 +32,7 @@ export function ShopBrowser({ categories, initialProducts }: { categories: Categ
     };
   }, []);
   const [q, setQ] = useState("");
+  const catIcon = useMemo(() => new Map(categories.map((c) => [c.id, c.icon])), [categories]);
 
   const shown = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -66,7 +67,7 @@ export function ShopBrowser({ categories, initialProducts }: { categories: Categ
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {shown.map((p) => (
-            <ProductCard key={p.id} product={p} />
+            <ProductCard key={p.id} product={p} icon={p.category_id ? catIcon.get(p.category_id) : null} />
           ))}
         </div>
       )}

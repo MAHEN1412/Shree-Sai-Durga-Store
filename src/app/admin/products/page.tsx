@@ -24,6 +24,8 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-2xl font-bold">Products ({products?.length ?? 0})</h1>
+        <Link href="/admin/photos" className="btn btn-outline">📷 Photos</Link>
+        <Link href="/admin/catalog" className="btn btn-outline">+ Common items</Link>
         <CsvImport />
         <Link href="/admin/products/new" className="btn btn-primary">
           + Add product

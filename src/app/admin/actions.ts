@@ -447,3 +447,76 @@ export async function setShopOpen(open: boolean): Promise<ActionResult> {
     return fail(e);
   }
 }
+
+// ------------------------------------------------------------------ starter catalog & photos
+
+/** Adds the common-items catalog. Existing items with the same name + pack size get the new prices; nothing is deleted. */
+export async function loadStarterCatalog(_prev: ActionResult | null, form: FormData): Promise<ActionResult & { added?: number; updated?: number }> {
+  try {
+    const supabase = await requireAdminAction();
+    const { CATALOG, CATALOG_CATEGORIES, SAMPLE_PRODUCT_NAMES } = await import("@/lib/catalog");
+    const stock = Math.max(0, Math.floor(Number(form.get("stock") ?? 0)) || 0);
+    const hideSamples = form.get("hide_samples") === "on";
+
+    // 1. categories
+    const { data: cats, error: ce } = await supabase.from("categories").select("id,name,sort_order");
+    if (ce) throw ce;
+    const catId = new Map((cats ?? []).map((c: { id: string; name: string }) => [c.name.toLowerCase(), c.id]));
+    let sort = Math.max(0, ...(cats ?? []).map((c: { sort_order: number }) => Number(c.sort_order) || 0));
+    const missing = CATALOG_CATEGORIES.filter((c) => !catId.has(c.name.toLowerCase()));
+    if (missing.length) {
+      const { data: made, error } = await supabase
+        .from("categories")
+        .insert(missing.map((c) => ({ name: c.name, icon: c.icon, sort_order: ++sort, is_active: true })))
+        .select("id,name");
+      if (error) throw error;
+      made?.forEach((c: { id: string; name: string }) => catId.set(c.name.toLowerCase(), c.id));
+    }
+
+    // 2. products
+    const { data: existing, error: pe } = await supabase.from("products").select("id,name,unit");
+    if (pe) throw pe;
+    const key = (n: string, u: string) => `${n.trim().toLowerCase()}|${u.trim().toLowerCase()}`;
+    const have = new Map((existing ?? []).map((p: { id: string; name: string; unit: string | null }) => [key(p.name, p.unit ?? ""), p.id]));
+
+    const toInsert = [];
+    let updated = 0;
+    for (const it of CATALOG) {
+      const category_id = catId.get(it.cat.toLowerCase()) ?? null;
+      const id = have.get(key(it.name, it.unit));
+      if (id) {
+        const { error } = await supabase.from("products").update({ price: it.price, mrp: it.mrp, category_id }).eq("id", id);
+        if (error) throw error;
+        updated++;
+      } else {
+        toInsert.push({ name: it.name, unit: it.unit, price: it.price, mrp: it.mrp, category_id, stock_qty: stock, low_stock_at: 5, is_active: true });
+      }
+    }
+    if (toInsert.length) {
+      const { error } = await supabase.from("products").insert(toInsert);
+      if (error) throw error;
+    }
+
+    // 3. hide the demo products from the first setup (kept for old orders)
+    if (hideSamples) {
+      await supabase.from("products").update({ is_active: false }).in("name", SAMPLE_PRODUCT_NAMES).is("image_url", null);
+    }
+
+    done(["/", "/admin/products", "/admin/inventory", "/admin/photos"]);
+    return { ok: true, added: toInsert.length, updated };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Saves a product photo taken on the Photos screen. */
+export async function setProductImage(productId: string, imageUrl: string | null): Promise<ActionResult> {
+  try {
+    const supabase = await requireAdminAction();
+    const { error } = await supabase.from("products").update({ image_url: imageUrl }).eq("id", productId);
+    if (error) throw error;
+    return done(["/", "/admin/products", "/admin/photos"]);
+  } catch (e) {
+    return fail(e);
+  }
+}
