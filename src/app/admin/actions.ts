@@ -461,6 +461,28 @@ export async function setShopOpen(open: boolean): Promise<ActionResult> {
  *     and shows them in Admin → Price list.
  * Nothing is deleted. Running it again only adds what is missing.
  */
+/** Insert/update that still works before the "subcategory" column exists (then saves without it). */
+let noSubColumn = false;
+const isMissingSub = (e: unknown) => /subcategory/i.test((e as { message?: string })?.message ?? String(e));
+const stripSub = <T extends Record<string, unknown>>(r: T) => {
+  const { subcategory: _s, ...rest } = r;
+  return rest;
+};
+async function writeRows(
+  run: (rows: Record<string, unknown>[]) => PromiseLike<{ error: unknown }>,
+  rows: Record<string, unknown>[],
+) {
+  const { error } = await run(noSubColumn ? rows.map(stripSub) : rows);
+  if (!error) return;
+  if (!noSubColumn && isMissingSub(error)) {
+    noSubColumn = true;
+    const again = await run(rows.map(stripSub));
+    if (again.error) throw again.error;
+    return;
+  }
+  throw error;
+}
+
 export async function loadStarterCatalog(
   _prev: ActionResult | null,
   form: FormData,
@@ -472,6 +494,7 @@ export async function loadStarterCatalog(
     const stock = Math.max(0, Math.floor(Number(form.get("stock") ?? 0)) || 0);
     const hideSamples = form.get("hide_samples") === "on";
     const lc = (x: string) => x.trim().toLowerCase();
+    noSubColumn = false;
 
     // 1. categories in the owner's order
     type Cat = { id: string; name: string; is_active: boolean };
@@ -528,11 +551,10 @@ export async function loadStarterCatalog(
       const category_id = catId.get(lc(it.cat)) ?? null;
       const id = have.get(key(it.name, it.unit));
       if (id) {
-        const { error } = await supabase
-          .from("products")
-          .update({ price: it.price, mrp: it.mrp, category_id, subcategory: it.sub })
-          .eq("id", id);
-        if (error) throw error;
+        await writeRows(
+          (r) => supabase.from("products").update(r[0]).eq("id", id),
+          [{ price: it.price, mrp: it.mrp, category_id, subcategory: it.sub }],
+        );
         updated++;
       } else {
         insertPriced.push({
@@ -541,29 +563,35 @@ export async function loadStarterCatalog(
         });
       }
     }
-    if (insertPriced.length) {
-      const { error } = await supabase.from("products").insert(insertPriced);
-      if (error) throw error;
-    }
+    if (insertPriced.length) await writeRows((r) => supabase.from("products").insert(r), insertPriced);
 
     // 4. master list → hidden drafts (skip names already in that category)
-    const namesIn = new Set(products.map((p) => `${p.category_id}|${lc(p.name)}`));
-    insertPriced.forEach((p) => namesIn.add(`${p.category_id}|${lc(p.name)}`));
+    // An item already in the shop (same category + name) counts; the same name in two
+    // sub-categories of the owner's list is added to both.
+    const { data: withSub } = await supabase.from("products").select("name,category_id,subcategory");
+    const namesIn = new Set<string>();
+    for (const p of (withSub ?? products) as { name: string; category_id: string | null; subcategory?: string | null }[]) {
+      namesIn.add(`${p.category_id}|${lc(p.subcategory ?? "")}|${lc(p.name)}`);
+      namesIn.add(`${p.category_id}|*|${lc(p.name)}`);
+    }
     const drafts = [];
+    const draftNames = new Set<string>(); // names added in this run (may repeat across sub-categories)
     for (const c of MASTER_CATALOG) {
       const category_id = catId.get(lc(c.name))!;
       for (const s of c.subs) {
         for (const name of s.items) {
-          const k = `${category_id}|${lc(name)}`;
-          if (namesIn.has(k)) continue;
+          const k = `${category_id}|${lc(s.name)}|${lc(name)}`;
+          const anySub = `${category_id}|*|${lc(name)}`;
+          // skip if already in this sub-category, or already in the shop without a sub-category
+          if (namesIn.has(k) || (namesIn.has(anySub) && !draftNames.has(anySub))) continue;
           namesIn.add(k);
+          draftNames.add(anySub);
           drafts.push({ name, unit: "", price: 0, category_id, subcategory: s.name, stock_qty: 0, low_stock_at: 5, is_active: false });
         }
       }
     }
     for (let i = 0; i < drafts.length; i += 200) {
-      const { error } = await supabase.from("products").insert(drafts.slice(i, i + 200));
-      if (error) throw error;
+      await writeRows((r) => supabase.from("products").insert(r), drafts.slice(i, i + 200));
     }
 
     if (hideSamples) {
@@ -573,11 +601,8 @@ export async function loadStarterCatalog(
     done(["/", "/products", "/admin/products", "/admin/inventory", "/admin/photos", "/admin/pricelist"]);
     return { ok: true, added: insertPriced.length, updated, drafts: drafts.length };
   } catch (e) {
-    const msg = e instanceof Error ? e.message : (e as { message?: string })?.message ?? String(e);
-    if (/subcategory/i.test(msg)) {
-      return { error: "Database needs one update first: Supabase → SQL Editor → paste supabase/schema.sql → Run. Then tap this button again." };
-    }
-    return fail(e);
+    const msg = (e as { message?: string })?.message;
+    return fail(msg ? new Error(msg) : e);
   }
 }
 

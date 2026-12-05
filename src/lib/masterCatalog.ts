@@ -2,7 +2,8 @@
  * Master catalogue from the owner's list (categories 1–24).
  * Loaded as HIDDEN draft items (price 0). The owner sets price / pack size in
  * Admin → Price list and ticks "Show" for the items the shop stocks.
- * Add more items here any time: the loader only adds names that are missing.
+ * Every line of the list is kept (an item listed in two sub-categories appears in both).
+ * Add more items here any time: the loader only adds what is missing.
  */
 export type MasterCategory = { name: string; icon: string; subs: { name: string; items: string[] }[] };
 
@@ -633,6 +634,7 @@ export const MASTER_CATALOG: MasterCategory[] = [
     "name": "Savoury Snacks",
     "items": [
      "Popcorn",
+     "Nachos",
      "Crackers",
      "Pretzels",
      "Rice Cakes"
