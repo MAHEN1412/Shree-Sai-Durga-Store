@@ -52,13 +52,14 @@ export function BottomNav() {
   const count = cartCount(useCart());
   const { loggedIn } = useSession();
   const tabs = [
-    { href: "/", label: "Shop", icon: "🏪" },
+    { href: "/", label: "Home", icon: "🏠" },
+    { href: "/products", label: "Products", icon: "🗂️" },
+    { href: "/favourites", label: "Favourites", icon: "❤️" },
     { href: "/cart", label: "Cart", icon: "🛒", badge: count },
-    { href: "/orders", label: "Orders", icon: "📦" },
     { href: loggedIn ? "/account" : "/login", label: loggedIn ? "Account" : "Login", icon: "👤" },
   ];
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] sm:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] sm:hidden">
       {tabs.map((t) => {
         const active = t.href === "/" ? path === "/" : path.startsWith(t.href);
         return (
@@ -70,7 +71,7 @@ export function BottomNav() {
             <span className="text-xl leading-none">{t.icon}</span>
             {t.label}
             {!!t.badge && (
-              <span className="absolute right-[28%] top-1 min-w-4 rounded-full bg-brand-700 px-1 text-[10px] font-bold text-white">
+              <span className="absolute right-[22%] top-1 min-w-4 rounded-full bg-brand-700 px-1 text-[10px] font-bold text-white">
                 {t.badge}
               </span>
             )}
@@ -78,5 +79,19 @@ export function BottomNav() {
         );
       })}
     </nav>
+  );
+}
+
+/** "Deliver to" line under the header. */
+export function DeliverTo() {
+  const s = useSession();
+  if (!s.ready) return <div className="h-7" />;
+  return (
+    <Link href={s.loggedIn ? "/account" : "/login"} className="mx-auto flex max-w-5xl items-center gap-1.5 px-4 pb-2 text-xs text-white/85">
+      <span>📍</span>
+      <span className="font-semibold">Deliver to</span>
+      <span className="min-w-0 truncate">{s.address ?? (s.loggedIn ? "Add your address at checkout" : "Log in to set your address")}</span>
+      <span>›</span>
+    </Link>
   );
 }

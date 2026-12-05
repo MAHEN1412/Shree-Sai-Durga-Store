@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createPublicClient } from "@/lib/supabase/public";
-import { BottomNav, CartLink, HeaderAccountLinks } from "@/components/ShopNav";
+import { BottomNav, CartLink, DeliverTo, HeaderAccountLinks } from "@/components/ShopNav";
+import { ActiveOrderBar } from "@/components/ActiveOrderBar";
 import { LiveCatalogRefresh } from "@/components/LiveCatalogRefresh";
 import { LangSwitch } from "@/components/LangSwitch";
 import type { Settings } from "@/lib/types";
@@ -30,6 +31,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
             <CartLink />
           </nav>
         </div>
+        <DeliverTo />
         {settings && !settings.is_open ? (
           <div className="bg-red-600 px-4 py-1.5 text-center text-sm font-medium">
             The shop is closed right now. You can browse, but ordering is paused.
@@ -41,6 +43,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
         ) : null}
       </header>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-4 sm:pb-10">{children}</main>
+      <ActiveOrderBar />
       <BottomNav />
       <LiveCatalogRefresh />
     </>

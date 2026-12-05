@@ -70,6 +70,19 @@ export const TE: Record<string, string> = {
   Apply: "వాడండి",
   "Applied ✓": "వాడబడింది ✓",
 
+  Favourites: "ఇష్టమైనవి",
+  "❤️ Favourites": "❤️ ఇష్టమైనవి",
+  "See all ›": "అన్నీ చూడండి ›",
+  "Browse all products ›": "అన్ని వస్తువులు చూడండి ›",
+  "🛒 More items": "🛒 మరిన్ని వస్తువులు",
+  "Tap the heart on any item to keep it here for quick re-ordering.": "ఏ వస్తువుపై అయినా హార్ట్ నొక్కితే, మళ్ళీ త్వరగా ఆర్డర్ చేయడానికి ఇక్కడ ఉంటుంది.",
+  "Add to favourites": "ఇష్టమైనవాటికి జోడించు",
+  "Remove from favourites": "ఇష్టమైనవాటి నుండి తీసివేయి",
+  "Deliver to": "డెలివరీ:",
+  "Add your address at checkout": "ఆర్డర్ చేసేటప్పుడు చిరునామా ఇవ్వండి",
+  "Log in to set your address": "చిరునామా కోసం లాగిన్ చేయండి",
+  Track: "ట్రాక్",
+
   // ── Cart & checkout ──
   "Loading your cart…": "మీ కార్ట్ లోడ్ అవుతోంది…",
   "Your cart is empty": "మీ కార్ట్ ఖాళీగా ఉంది",
