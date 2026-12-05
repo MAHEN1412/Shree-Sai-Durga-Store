@@ -12,13 +12,9 @@
 
 name: Build Android APKs
 
+# Old Java apps — replaced by the Flutter apps (flutter-apps.yml). Kept for manual use only.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "android/**"
-      - ".github/workflows/android-apk.yml"
 
 permissions:
   contents: write

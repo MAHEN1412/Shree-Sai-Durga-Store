@@ -1,0 +1,125 @@
+# Builds the Flutter apps on GitHub's computers:
+#   Android: SSD Kirana (customers) + SSD Admin (shop) → Releases page "android-apps"
+#   iPhone:  checks the iOS build works (unsigned). Publishing to iPhones needs an
+#            Apple Developer account; add its keys later to sign and upload.
+name: Build Flutter apps
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/flutter-apps.yml"
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: "3.29.3"
+  SITE_URL: ${{ vars.SITE_URL || 'https://shreesaidurgastore.netlify.app' }}
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Prepare project
+        working-directory: mobile
+        run: |
+          flutter create --org com.ssdkirana --project-name ssd_app --platforms android,ios .
+          rm -rf test
+          flutter pub get
+
+      - name: Build both APKs
+        working-directory: mobile
+        run: |
+          BUILD=$((100 + ${{ github.run_number }}))
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          mkdir -p ../apk
+          for KIND in customer admin; do
+            dart run flutter_launcher_icons -f icons-$KIND.yaml
+            SSD_APP_KIND=$KIND SSD_BUILD=$BUILD flutter build apk --release \
+              --dart-define=APP_KIND=$KIND --dart-define=SITE_URL=$SITE_URL --dart-define=BUILD=$BUILD
+            if [ "$KIND" = admin ]; then NAME=SSD-Admin; else NAME=SSD-Kirana-customer; fi
+            cp build/app/outputs/flutter-apk/app-release.apk ../apk/$NAME.apk
+            cp build/app/outputs/flutter-apk/app-release.apk ../apk/$NAME-v1.0.$BUILD.apk
+          done
+          ls -la ../apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apks
+          path: apk/*.apk
+
+      - name: Publish on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-apps --yes --cleanup-tag || true
+          gh release create android-apps apk/*.apk \
+            --title "Android apps (build $BUILD)" \
+            --notes "Version 1.0.$BUILD (Flutter). SSD-Kirana-customer → for customers. SSD-Admin → for the shop owner and admins. Both open $SITE_URL. Also on $SITE_URL/download" \
+            --latest
+
+  ios:
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Prepare project
+        working-directory: mobile
+        run: |
+          flutter create --org com.ssdkirana --project-name ssd_app --platforms android,ios .
+          rm -rf test
+          flutter pub get
+
+      - name: Build iPhone apps (unsigned)
+        working-directory: mobile
+        run: |
+          BUILD=$((100 + ${{ github.run_number }}))
+          P=ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'Take product photos'" $P || true
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'Choose product photos'" $P || true
+          /usr/libexec/PlistBuddy -c "Add :LSApplicationQueriesSchemes array" $P || true
+          for S in upi tel whatsapp tez phonepe paytmmp gpay; do
+            /usr/libexec/PlistBuddy -c "Add :LSApplicationQueriesSchemes: string $S" $P
+          done
+          mkdir -p ../ios-build
+          cp ios/Runner.xcodeproj/project.pbxproj /tmp/pbx.orig
+          for KIND in customer admin; do
+            if [ "$KIND" = admin ]; then ID=com.ssdkirana.admin; NAME="SSD Admin"; else ID=com.ssdkirana.shop; NAME="SSD Kirana"; fi
+            cp /tmp/pbx.orig ios/Runner.xcodeproj/project.pbxproj
+            sed -i '' "s/com\.ssdkirana\.ssdApp/$ID/g" ios/Runner.xcodeproj/project.pbxproj
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $NAME" $P || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string $NAME" $P
+            dart run flutter_launcher_icons -f icons-$KIND.yaml
+            flutter build ios --release --no-codesign \
+              --dart-define=APP_KIND=$KIND --dart-define=SITE_URL=$SITE_URL --dart-define=BUILD=$BUILD
+            rm -rf Payload && mkdir Payload && cp -R build/ios/iphoneos/Runner.app Payload/
+            zip -qr "../ios-build/$NAME-unsigned.ipa" Payload
+          done
+          ls -la ../ios-build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned
+          path: ios-build/*.ipa
