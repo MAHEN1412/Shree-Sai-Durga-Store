@@ -676,3 +676,36 @@ export async function refundOrderToWallet(orderId: string) {
   if ("ok" in r) revalidatePath("/admin/orders");
   return r;
 }
+
+// ------------------------------------------------------------------ photos from Open Food Facts
+
+export async function findProductPhotos(query: string) {
+  try {
+    await requireAdminAction();
+    const { searchOpenFoodFacts } = await import("@/lib/server/openFoodFacts");
+    return { ok: true as const, photos: await searchOpenFoodFacts(query) };
+  } catch (e) {
+    return { error: (e as Error).message || "Search failed. Try again in a minute." };
+  }
+}
+
+/** Copies the chosen Open Food Facts photo into the shop's own storage and sets it on the product. */
+export async function saveFoundPhoto(productId: string, imageUrl: string): Promise<ActionResult & { url?: string }> {
+  try {
+    const supabase = await requireAdminAction();
+    const { isOpenFoodFactsImage, downloadImage } = await import("@/lib/server/openFoodFacts");
+    if (!isOpenFoodFactsImage(imageUrl)) throw new Error("Only Open Food Facts photos can be used here");
+    const { bytes, type } = await downloadImage(imageUrl);
+    const ext = type.includes("png") ? "png" : type.includes("webp") ? "webp" : "jpg";
+    const path = `products/off-${crypto.randomUUID()}.${ext}`;
+    const { error: ue } = await supabase.storage.from("product-images").upload(path, bytes, { contentType: type });
+    if (ue) throw ue;
+    const url = supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+    const { error } = await supabase.from("products").update({ image_url: url }).eq("id", productId);
+    if (error) throw error;
+    done(["/", "/products", "/admin/products", "/admin/photos"]);
+    return { ok: true, url };
+  } catch (e) {
+    return fail(e);
+  }
+}

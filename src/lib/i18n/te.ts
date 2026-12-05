@@ -6,6 +6,12 @@
  */
 export const TE: Record<string, string> = {
   // ── Navigation ──
+  "🔎 Find photo": "🔎 ఫోటో వెతకండి",
+  "Close": "మూసివేయి",
+  "Search": "వెతుకు",
+  "Searching…": "వెతుకుతోంది…",
+  "Tap the photo that matches your product. Skip if none match.": "మీ వస్తువుకు సరిపోయే ఫోటో నొక్కండి. ఏదీ సరిపోకపోతే వదిలేయండి.",
+  "No photos found. Try a shorter name (like the brand), or take a photo.": "ఫోటోలు దొరకలేదు. చిన్న పేరు (బ్రాండ్ పేరు) ప్రయత్నించండి, లేదా ఫోటో తీయండి.",
   "👛 Pay from wallet": "👛 వాలెట్ నుండి చెల్లించండి",
   "Wallet": "వాలెట్",
   "👛 Wallet &amp; khata": "👛 వాలెట్ & ఖాతా",

@@ -23,8 +23,8 @@ export default async function PhotosPage({ searchParams }: { searchParams: Promi
       <div>
         <h1 className="text-2xl font-bold">Product photos</h1>
         <p className="text-sm text-stone-500">
-          Real photos make customers trust the shop. Put the item on a plain, bright surface, tap the camera, and the photo
-          is cropped and saved automatically.
+          Real photos make customers trust the shop. Tap <b>📷 Take photo</b> to snap the pack (cropped and saved
+          automatically), or <b>🔎 Find photo</b> to pick a ready photo from Open Food Facts, the free public product database.
         </p>
       </div>
       <div className="flex gap-2 text-sm">

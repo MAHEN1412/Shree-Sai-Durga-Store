@@ -43,6 +43,9 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
         ) : null}
       </header>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-4 sm:pb-10">{children}</main>
+      <p className="-mt-16 pb-24 text-center text-[10px] text-stone-400 sm:mt-0 sm:pb-6" data-no-tr>
+        Some product photos: Open Food Facts contributors (openfoodfacts.org), CC BY-SA.
+      </p>
       <ActiveOrderBar />
       <BottomNav />
       <LiveCatalogRefresh />
