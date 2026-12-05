@@ -58,6 +58,15 @@ export function NewOrderAlerts() {
           router.refresh();
         }
       })
+      // A customer says they paid a wallet top-up: ask the shop to check its UPI app.
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "wallet_topups" }, (p) => {
+        const t = p.new as { amount: number };
+        const title = "👛 Wallet top-up to confirm";
+        const body = `${rupees(t.amount)} — check your UPI app, then confirm in Wallet & khata`;
+        if (window.SSDApp) window.SSDApp.notifyOrder(title, body);
+        else if ("Notification" in window && Notification.permission === "granted") new Notification(title, { body, icon: "/icons/icon-192.png" });
+        router.refresh();
+      })
       .subscribe();
     return () => {
       supabase.removeChannel(channel);

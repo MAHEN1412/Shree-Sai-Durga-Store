@@ -16,7 +16,7 @@ const PAY_COLOR: Record<PaymentStatus, string> = {
   refunded: "bg-stone-100 text-stone-600 border-stone-200",
 };
 
-const MODE_LABEL: Record<PaymentMode, string> = { upi: "UPI to shop", cod: "Pay on delivery", online: "Online" };
+const MODE_LABEL: Record<PaymentMode, string> = { upi: "UPI to shop", cod: "Pay on delivery", online: "Online", wallet: "Wallet" };
 
 export function PaymentBadge({ status, mode }: { status: PaymentStatus; mode: PaymentMode }) {
   return (

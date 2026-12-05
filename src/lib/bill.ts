@@ -14,7 +14,7 @@ export function billText(o: Order, shopName: string) {
     ...(Number(o.discount) > 0 ? [`Coupon ${o.offer_code ?? ""}: -${rupees(o.discount)}`] : []),
     `Delivery: ${Number(o.delivery_fee) ? rupees(o.delivery_fee) : "Free"}`,
     `*Total: ${rupees(o.total)}*`,
-    o.payment_status === "paid" ? "Payment: Received ✅" : o.payment_mode === "cod" ? "Payment: Pay on delivery" : "Payment: Pending",
+    o.payment_status === "paid" ? (o.payment_mode === "wallet" ? "Payment: From wallet ✅" : "Payment: Received ✅") : o.payment_mode === "cod" ? "Payment: Pay on delivery" : "Payment: Pending",
     "",
     "Thank you for shopping with us! 🙏",
   ];

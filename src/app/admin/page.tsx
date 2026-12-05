@@ -31,10 +31,11 @@ export default async function AdminDashboard() {
     supabase.from("settings").select("*").eq("id", 1).single<Settings>(),
   ]);
 
+  const { count: pendingTopups } = await supabase.from("wallet_topups").select("id", { count: "exact", head: true }).eq("status", "pending");
   const valid = (today ?? []).filter((o) => o.status !== "cancelled" && o.status !== "pending_payment");
   const sales = valid.reduce((s, o) => s + Number(o.total), 0);
   const onlinePaid = valid.filter((o) => o.payment_mode === "online" && o.payment_status === "paid").reduce((s, o) => s + Number(o.total), 0);
-  const codCollected = valid.filter((o) => o.payment_mode !== "online" && o.payment_status === "paid").reduce((s, o) => s + Number(o.total), 0);
+  const codCollected = valid.filter((o) => o.payment_mode !== "online" && o.payment_mode !== "wallet" && o.payment_status === "paid").reduce((s, o) => s + Number(o.total), 0);
   const codPending = valid.filter((o) => o.payment_mode !== "online" && o.payment_status === "unpaid").reduce((s, o) => s + Number(o.total), 0);
   const lowStock = (products ?? []).filter((p) => p.stock_qty <= p.low_stock_at).sort((a, b) => a.stock_qty - b.stock_qty);
   const newCount = (active ?? []).filter((o) => o.status === "placed").length;
@@ -44,6 +45,11 @@ export default async function AdminDashboard() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Today</h1>
         {settings && <ShopOpenToggle open={settings.is_open} />}
+        {!!pendingTopups && (
+          <Link href="/admin/wallet" className="block rounded-xl bg-indigo-600 p-4 font-semibold text-white">
+            👛 {pendingTopups} wallet top-up{pendingTopups > 1 ? "s" : ""} to confirm →
+          </Link>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -73,7 +79,7 @@ export default async function AdminDashboard() {
                         #{o.order_no} · {o.customer_name}
                       </div>
                       <div className="text-xs text-stone-500">
-                        {dateTime(o.created_at)} · {rupees(o.total)} · {o.payment_mode === "cod" ? "Pay on delivery" : o.payment_mode === "upi" ? "UPI to shop" : "Paid online"}
+                        {dateTime(o.created_at)} · {rupees(o.total)} · {o.payment_mode === "cod" ? "Pay on delivery" : o.payment_mode === "upi" ? "UPI to shop" : o.payment_mode === "wallet" ? "Wallet" : "Paid online"}
                       </div>
                     </div>
                     <StatusBadge status={o.status} />

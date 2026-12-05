@@ -59,6 +59,11 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
               <div className="text-right text-sm">
                 <div className="font-semibold">{s ? `${s.n} orders` : "No orders"}</div>
                 {s && <div className="text-xs text-stone-500">{rupees(s.total)} total</div>}
+                {Number(c.wallet_balance ?? 0) !== 0 && (
+                  <a href={`/admin/wallet?c=${c.id}`} className={`text-xs font-semibold ${Number(c.wallet_balance) < 0 ? "text-red-600" : "text-green-700"}`}>
+                    👛 {Number(c.wallet_balance) < 0 ? `owes ${rupees(-Number(c.wallet_balance))}` : rupees(c.wallet_balance)}
+                  </a>
+                )}
               </div>
               <ResetPinButton userId={c.id} name={c.full_name || "this customer"} />
             </div>

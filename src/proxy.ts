@@ -24,7 +24,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.rewrite(url);
   }
 
-  const needsLogin = ["/checkout", "/orders", "/admin", "/account"].some(
+  const needsLogin = ["/checkout", "/orders", "/admin", "/account", "/wallet"].some(
     (p) => path === p || path.startsWith(p + "/"),
   );
   // Public pages (shop, cart, login) skip the login check entirely, so they are

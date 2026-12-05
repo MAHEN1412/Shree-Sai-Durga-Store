@@ -8,6 +8,29 @@ export type Profile = {
   landmark: string | null;
   pincode: string | null;
   role: Role;
+  wallet_balance?: number;
+  credit_limit?: number;
+};
+
+export type WalletTxn = {
+  id: number;
+  customer_id: string;
+  amount: number;
+  balance_after: number;
+  kind: "topup" | "order" | "refund" | "payment" | "adjust";
+  note: string | null;
+  order_id: string | null;
+  created_at: string;
+};
+
+export type WalletTopup = {
+  id: string;
+  customer_id: string;
+  amount: number;
+  status: "pending" | "approved" | "rejected";
+  upi_ref: string | null;
+  created_at: string;
+  profiles?: { full_name: string | null; phone: string | null } | null;
 };
 
 export type Settings = {
@@ -92,8 +115,8 @@ export const ORDER_STATUSES = [
 ] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
-/** upi = paid to the shop's own UPI ID, cod = pay on delivery, online = Razorpay */
-export type PaymentMode = "upi" | "cod" | "online";
+/** upi = paid to the shop's own UPI ID, cod = pay on delivery, online = Razorpay, wallet = shop wallet / khata */
+export type PaymentMode = "upi" | "cod" | "online" | "wallet";
 
 export type PaymentStatus = "unpaid" | "paid" | "refund_due" | "refunded";
 

@@ -12,7 +12,9 @@ import type { PaymentMode } from "@/lib/types";
 
 type Initial = { name: string; phone: string; address: string; landmark: string; pincode: string };
 
-export function CheckoutForm({ initial, onlineEnabled }: { initial: Initial; onlineEnabled: boolean }) {
+type Wallet = { balance: number; limit: number; available: number } | null;
+
+export function CheckoutForm({ initial, onlineEnabled, wallet }: { initial: Initial; onlineEnabled: boolean; wallet: Wallet }) {
   const d = useCartDetails();
   const router = useRouter();
   const [form, setForm] = useState({ ...initial, note: "" });
@@ -38,7 +40,9 @@ export function CheckoutForm({ initial, onlineEnabled }: { initial: Initial; onl
   const codBlocked =
     d.settings?.cod_limit != null && d.totals != null && d.totals.total > Number(d.settings.cod_limit);
   const upiEnabled = Boolean(d.settings?.upi_id);
-  const defaultMode: PaymentMode = upiEnabled ? "upi" : onlineEnabled ? "online" : "cod";
+  const total = d.totals?.total ?? 0;
+  const walletOk = wallet != null && wallet.available >= total && total > 0;
+  const defaultMode: PaymentMode = walletOk && wallet!.balance >= total ? "wallet" : upiEnabled ? "upi" : onlineEnabled ? "online" : "cod";
   const mode: PaymentMode = choice ?? defaultMode;
   const setMode = (m: PaymentMode) => setChoice(m);
 
@@ -129,6 +133,21 @@ export function CheckoutForm({ initial, onlineEnabled }: { initial: Initial; onl
 
         <section className="card space-y-2 p-4">
           <h2 className="text-lg font-bold">Payment</h2>
+          {wallet && (
+            <PayOption
+              checked={mode === "wallet"}
+              disabled={!walletOk}
+              onChange={() => setMode("wallet")}
+              title="👛 Pay from wallet"
+              subtitle={
+                walletOk
+                  ? wallet.balance >= total
+                    ? `Balance ${rupees(wallet.balance)} · after this order ${rupees(wallet.balance - total)}`
+                    : `Khata: ${rupees(total - Math.max(wallet.balance, 0))} will be added to your due`
+                  : `Balance ${rupees(wallet.balance)}${wallet.limit ? ` · credit up to ${rupees(wallet.limit)}` : ""} — not enough`
+              }
+            />
+          )}
           {upiEnabled && (
             <PayOption
               checked={mode === "upi"}
@@ -185,7 +204,7 @@ export function CheckoutForm({ initial, onlineEnabled }: { initial: Initial; onl
           {error && <p className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{error}</p>}
           <button
             className="btn btn-primary w-full py-3"
-            disabled={busy || d.hasProblem || d.belowMin || (mode === "cod" && codBlocked) || !d.settings?.is_open}
+            disabled={busy || d.hasProblem || d.belowMin || (mode === "cod" && codBlocked) || (mode === "wallet" && !walletOk) || !d.settings?.is_open}
           >
             {busy ? "Placing order…" : mode === "cod" ? "Place order" : `Place order & pay ${rupees(d.totals?.total)}`}
           </button>

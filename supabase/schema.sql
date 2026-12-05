@@ -120,7 +120,42 @@ create table if not exists public.orders (
 );
 -- (re-runnable) allowed payment modes
 alter table public.orders drop constraint if exists orders_payment_mode_check;
-alter table public.orders add constraint orders_payment_mode_check check (payment_mode in ('online','cod','upi'));
+alter table public.orders add constraint orders_payment_mode_check check (payment_mode in ('online','cod','upi','wallet'));
+
+-- ---------------------------------------------------------------------
+-- Wallet & khata (credit). Balance > 0 = money kept with the shop;
+-- balance < 0 = the customer owes the shop (khata), never below -credit_limit.
+-- Balances change ONLY through the functions below.
+-- ---------------------------------------------------------------------
+alter table public.profiles add column if not exists wallet_balance numeric(10,2) not null default 0;
+alter table public.profiles add column if not exists credit_limit numeric(10,2) not null default 0;
+alter table public.profiles drop constraint if exists profiles_credit_limit_check;
+alter table public.profiles add constraint profiles_credit_limit_check check (credit_limit >= 0);
+
+create table if not exists public.wallet_txns (
+  id            bigint generated always as identity primary key,
+  customer_id   uuid not null references public.profiles (id) on delete cascade,
+  amount        numeric(10,2) not null,          -- + money in, − money out
+  balance_after numeric(10,2) not null,
+  kind          text not null check (kind in ('topup','order','refund','payment','adjust')),
+  note          text,
+  order_id      uuid references public.orders (id) on delete set null,
+  created_by    uuid,
+  created_at    timestamptz not null default now()
+);
+create index if not exists wallet_txns_customer_idx on public.wallet_txns (customer_id, created_at desc);
+
+create table if not exists public.wallet_topups (
+  id          uuid primary key default gen_random_uuid(),
+  customer_id uuid not null references public.profiles (id) on delete cascade,
+  amount      numeric(10,2) not null check (amount > 0 and amount <= 50000),
+  status      text not null default 'pending' check (status in ('pending','approved','rejected')),
+  upi_ref     text,
+  created_at  timestamptz not null default now(),
+  decided_at  timestamptz,
+  decided_by  uuid
+);
+create index if not exists wallet_topups_status_idx on public.wallet_topups (status, created_at desc);
 
 create index if not exists orders_customer_idx on public.orders (customer_id, created_at desc);
 create index if not exists orders_status_idx on public.orders (status, created_at desc);
@@ -258,7 +293,7 @@ declare
   v_count     int := 0;
 begin
   if v_uid is null then raise exception 'Please log in to place an order'; end if;
-  if p_payment_mode not in ('online', 'cod', 'upi') then raise exception 'Invalid payment mode'; end if;
+  if p_payment_mode not in ('online', 'cod', 'upi', 'wallet') then raise exception 'Invalid payment mode'; end if;
   if coalesce(trim(p_name), '') = '' or coalesce(trim(p_address), '') = '' or coalesce(trim(p_phone), '') = '' then
     raise exception 'Name, phone and address are required';
   end if;
@@ -337,6 +372,13 @@ begin
       offer_code = case when v_discount > 0 then upper(trim(p_offer_code)) end
   where id = v_order_id;
 
+  -- Wallet / khata: take the money now (may go negative up to the customer's credit limit).
+  if p_payment_mode = 'wallet' then
+    perform public.wallet_apply(v_uid, -v_total, 'order', 'Order #' || (select order_no from public.orders where id = v_order_id),
+                                v_order_id, 'credit');
+    update public.orders set payment_status = 'paid', payment_method = 'wallet' where id = v_order_id;
+  end if;
+
   -- remember the customer's details for next time
   update public.profiles
   set full_name = trim(p_name), address = trim(p_address), landmark = p_landmark, pincode = p_pincode,
@@ -368,12 +410,110 @@ begin
   update public.products p set stock_qty = p.stock_qty + i.qty
   from public.order_items i where i.order_id = p_order_id and i.product_id = p.id;
 
+  -- Paid from the wallet: the money goes straight back to the wallet.
+  if v_o.payment_mode = 'wallet' and v_o.payment_status = 'paid' then
+    perform public.wallet_apply(v_o.customer_id, v_o.total, 'refund', 'Order #' || v_o.order_no || ' cancelled', p_order_id, 'none');
+  end if;
+
   update public.orders
   set status = 'cancelled',
       cancel_reason = coalesce(p_reason, cancel_reason),
-      payment_status = case when payment_status = 'paid' then 'refund_due' else payment_status end
+      payment_status = case
+        when payment_mode = 'wallet' and payment_status = 'paid' then 'refunded'
+        when payment_status = 'paid' then 'refund_due'
+        else payment_status end
   where id = p_order_id;
 end; $$;
+
+-- ---------------------------------------------------------------- wallet functions
+-- p_limit: 'zero' = balance may not go below 0, 'credit' = not below -credit_limit, 'none' = no check (admin / refunds).
+create or replace function public.wallet_apply(
+  p_customer uuid, p_amount numeric, p_kind text, p_note text, p_order uuid, p_limit text
+) returns numeric language plpgsql security definer set search_path = public as $$
+declare v_p public.profiles; v_new numeric(10,2); v_floor numeric(10,2);
+begin
+  if p_amount = 0 then raise exception 'Amount must not be zero'; end if;
+  select * into v_p from public.profiles where id = p_customer for update;
+  if not found then raise exception 'Customer not found'; end if;
+  v_new := v_p.wallet_balance + p_amount;
+  v_floor := case p_limit when 'zero' then 0 when 'credit' then -v_p.credit_limit else null end;
+  if p_amount < 0 and v_floor is not null and v_new < v_floor then
+    raise exception 'Not enough wallet balance. You can use up to ₹%', greatest(v_p.wallet_balance - v_floor, 0);
+  end if;
+  perform set_config('ssd.wallet_ok', '1', true);
+  update public.profiles set wallet_balance = v_new where id = p_customer;
+  perform set_config('ssd.wallet_ok', '', true);
+  insert into public.wallet_txns (customer_id, amount, balance_after, kind, note, order_id, created_by)
+  values (p_customer, p_amount, v_new, p_kind, p_note, p_order, auth.uid());
+  return v_new;
+end; $$;
+revoke execute on function public.wallet_apply(uuid, numeric, text, text, uuid, text) from public, anon, authenticated;
+
+-- Admin: confirm / reject a customer's UPI top-up.
+create or replace function public.approve_topup(p_id uuid)
+returns numeric language plpgsql security definer set search_path = public as $$
+declare v_t public.wallet_topups; v_new numeric;
+begin
+  if not public.is_admin() then raise exception 'Only the shop admin can do this'; end if;
+  select * into v_t from public.wallet_topups where id = p_id for update;
+  if not found then raise exception 'Top-up not found'; end if;
+  if v_t.status <> 'pending' then raise exception 'This top-up is already %', v_t.status; end if;
+  v_new := public.wallet_apply(v_t.customer_id, v_t.amount, 'topup', 'UPI top-up' || coalesce(' · ' || v_t.upi_ref, ''), null, 'none');
+  update public.wallet_topups set status = 'approved', decided_at = now(), decided_by = auth.uid() where id = p_id;
+  return v_new;
+end; $$;
+
+create or replace function public.reject_topup(p_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Only the shop admin can do this'; end if;
+  update public.wallet_topups set status = 'rejected', decided_at = now(), decided_by = auth.uid()
+  where id = p_id and status = 'pending';
+  if not found then raise exception 'Top-up not found or already decided'; end if;
+end; $$;
+
+-- Admin: khata payment received (+), or a correction (+/−).
+create or replace function public.admin_wallet_entry(p_customer uuid, p_amount numeric, p_kind text, p_note text default null)
+returns numeric language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Only the shop admin can do this'; end if;
+  if p_kind not in ('payment', 'adjust') then raise exception 'Unknown entry type'; end if;
+  if p_kind = 'payment' and p_amount <= 0 then raise exception 'Enter the amount received'; end if;
+  return public.wallet_apply(p_customer, p_amount, p_kind, p_note, null, 'none');
+end; $$;
+
+create or replace function public.set_credit_limit(p_customer uuid, p_limit numeric)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Only the shop admin can do this'; end if;
+  if p_limit is null or p_limit < 0 then raise exception 'Enter a valid limit'; end if;
+  update public.profiles set credit_limit = p_limit where id = p_customer;
+  if not found then raise exception 'Customer not found'; end if;
+end; $$;
+
+-- Admin: a cancelled order that was paid by UPI/cash → refund into the customer's wallet.
+create or replace function public.refund_order_to_wallet(p_order uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_o public.orders;
+begin
+  if not public.is_admin() then raise exception 'Only the shop admin can do this'; end if;
+  select * into v_o from public.orders where id = p_order for update;
+  if not found then raise exception 'Order not found'; end if;
+  if v_o.payment_status <> 'refund_due' then raise exception 'This order has no refund due'; end if;
+  perform public.wallet_apply(v_o.customer_id, v_o.total, 'refund', 'Refund for order #' || v_o.order_no, p_order, 'none');
+  update public.orders set payment_status = 'refunded' where id = p_order;
+end; $$;
+
+revoke execute on function public.approve_topup(uuid) from public, anon;
+revoke execute on function public.reject_topup(uuid) from public, anon;
+revoke execute on function public.admin_wallet_entry(uuid, numeric, text, text) from public, anon;
+revoke execute on function public.set_credit_limit(uuid, numeric) from public, anon;
+revoke execute on function public.refund_order_to_wallet(uuid) from public, anon;
+grant execute on function public.approve_topup(uuid) to authenticated;
+grant execute on function public.reject_topup(uuid) to authenticated;
+grant execute on function public.admin_wallet_entry(uuid, numeric, text, text) to authenticated;
+grant execute on function public.set_credit_limit(uuid, numeric) to authenticated;
+grant execute on function public.refund_order_to_wallet(uuid) to authenticated;
 
 -- Online orders that were never paid hold stock; release them after 30 minutes.
 create or replace function public.release_unpaid_orders()
@@ -445,7 +585,17 @@ alter table public.offers      enable row level security;
 alter table public.orders      enable row level security;
 alter table public.order_items enable row level security;
 alter table public.push_tokens enable row level security;
-alter table public.stock_movements enable row level security;  -- no policies: only the server (service key) uses it
+alter table public.stock_movements enable row level security;
+alter table public.wallet_txns   enable row level security;
+alter table public.wallet_topups enable row level security;
+
+drop policy if exists "own wallet read" on public.wallet_txns;
+create policy "own wallet read" on public.wallet_txns for select using (customer_id = auth.uid() or public.is_admin());
+drop policy if exists "own topups read" on public.wallet_topups;
+create policy "own topups read" on public.wallet_topups for select using (customer_id = auth.uid() or public.is_admin());
+drop policy if exists "own topup request" on public.wallet_topups;
+create policy "own topup request" on public.wallet_topups for insert
+  with check (customer_id = auth.uid() and status = 'pending' and decided_at is null and decided_by is null);  -- no policies: only the server (service key) uses it
 
 drop policy if exists "own profile read" on public.profiles;
 create policy "own profile read" on public.profiles for select using (id = auth.uid() or public.is_admin());
@@ -460,6 +610,14 @@ begin
   -- Only the super admin (or the server / SQL editor) can change who is admin.
   if new.role is distinct from old.role and auth.uid() is not null and not public.is_super_admin() then
     raise exception 'Not allowed to change role';
+  end if;
+  -- Wallet balance only changes through wallet_apply(); credit limit only by an admin.
+  if new.wallet_balance is distinct from old.wallet_balance and auth.uid() is not null
+     and coalesce(current_setting('ssd.wallet_ok', true), '') <> '1' then
+    raise exception 'Not allowed';
+  end if;
+  if new.credit_limit is distinct from old.credit_limit and auth.uid() is not null and not public.is_admin() then
+    raise exception 'Not allowed';
   end if;
   return new;
 end; $$;
@@ -510,6 +668,7 @@ exception when duplicate_object then null; end $$;
 -- Live catalogue: new products, prices, stock and offers appear on customers' screens instantly.
 do $$ begin alter publication supabase_realtime add table public.products;   exception when duplicate_object then null; end $$;
 do $$ begin alter publication supabase_realtime add table public.categories; exception when duplicate_object then null; end $$;
+do $$ begin alter publication supabase_realtime add table public.wallet_topups; exception when duplicate_object then null; end $$;
 do $$ begin alter publication supabase_realtime add table public.offers;     exception when duplicate_object then null; end $$;
 do $$ begin alter publication supabase_realtime add table public.settings;   exception when duplicate_object then null; end $$;
 

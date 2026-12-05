@@ -27,6 +27,9 @@ export default async function AccountPage() {
         <Link href="/orders" className="block px-5 py-3 font-medium">
           📦 My orders
         </Link>
+        <Link href="/wallet" className="block px-5 py-3 font-medium">
+          👛 Wallet &amp; khata
+        </Link>
         <Link href="/download" className="block px-5 py-3 font-medium">
           📲 Get the app / share with friends
         </Link>

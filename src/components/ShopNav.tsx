@@ -87,11 +87,21 @@ export function DeliverTo() {
   const s = useSession();
   if (!s.ready) return <div className="h-7" />;
   return (
-    <Link href={s.loggedIn ? "/account" : "/login"} className="mx-auto flex max-w-5xl items-center gap-1.5 px-4 pb-2 text-xs text-white/85">
-      <span>📍</span>
-      <span className="font-semibold">Deliver to</span>
-      <span className="min-w-0 truncate">{s.address ?? (s.loggedIn ? "Add your address at checkout" : "Log in to set your address")}</span>
-      <span>›</span>
-    </Link>
+    <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 pb-2">
+      <Link href={s.loggedIn ? "/account" : "/login"} className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-white/85">
+        <span>📍</span>
+        <span className="font-semibold">Deliver to</span>
+        <span className="min-w-0 truncate">{s.address ?? (s.loggedIn ? "Add your address at checkout" : "Log in to set your address")}</span>
+        <span>›</span>
+      </Link>
+      {s.loggedIn && s.wallet != null && (
+        <Link
+          href="/wallet"
+          className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${s.wallet < 0 ? "bg-red-600 text-white" : "bg-white text-brand-800"}`}
+        >
+          👛 {s.wallet < 0 ? "−" : ""}₹{Math.abs(s.wallet).toLocaleString("en-IN")}
+        </Link>
+      )}
+    </div>
   );
 }

@@ -642,3 +642,37 @@ export async function setProductImage(productId: string, imageUrl: string | null
     return fail(e);
   }
 }
+
+// ------------------------------------------------------------------ wallet & khata
+
+const walletPaths = ["/admin/wallet", "/admin/customers", "/admin", "/wallet"];
+async function walletRpc(fn: string, args: Record<string, unknown>): Promise<ActionResult> {
+  try {
+    const supabase = await requireAdminAction();
+    const { error } = await supabase.rpc(fn, args);
+    if (error) throw new Error(error.message);
+    return done(walletPaths);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function approveTopup(id: string) {
+  return walletRpc("approve_topup", { p_id: id });
+}
+export async function rejectTopup(id: string) {
+  return walletRpc("reject_topup", { p_id: id });
+}
+/** kind "payment": customer paid khata dues (+). kind "adjust": correction (+ or −). */
+export async function walletEntry(customerId: string, amount: number, kind: "payment" | "adjust", note: string) {
+  if (!Number.isFinite(amount) || amount === 0) return { error: "Enter an amount" } as ActionResult;
+  return walletRpc("admin_wallet_entry", { p_customer: customerId, p_amount: amount, p_kind: kind, p_note: note || null });
+}
+export async function setCreditLimit(customerId: string, limit: number) {
+  return walletRpc("set_credit_limit", { p_customer: customerId, p_limit: limit });
+}
+export async function refundOrderToWallet(orderId: string) {
+  const r = await walletRpc("refund_order_to_wallet", { p_order: orderId });
+  if ("ok" in r) revalidatePath("/admin/orders");
+  return r;
+}

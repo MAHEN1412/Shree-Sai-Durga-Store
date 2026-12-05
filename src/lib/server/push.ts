@@ -59,7 +59,7 @@ export async function notifyAdminsOfOrder(orderId: string) {
     if (!order || !tokens?.length) return;
 
     const title = `🛎️ New order #${order.order_no}`;
-    const how = order.payment_mode === "cod" ? "Pay on delivery" : order.payment_mode === "upi" ? "UPI to shop" : "Paid online";
+    const how = order.payment_mode === "cod" ? "Pay on delivery" : order.payment_mode === "upi" ? "UPI to shop" : order.payment_mode === "wallet" ? "Wallet" : "Paid online";
     const body = `${order.customer_name} · ${rupees(order.total)} · ${how}`;
     const auth = await accessToken();
 

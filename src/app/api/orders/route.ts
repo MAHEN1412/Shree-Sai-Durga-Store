@@ -5,7 +5,7 @@ import { notifyAdminsOfOrder } from "@/lib/server/push";
 
 type Body = {
   items: { product_id: string; qty: number }[];
-  payment_mode: "online" | "cod" | "upi";
+  payment_mode: "online" | "cod" | "upi" | "wallet";
   name: string;
   phone: string;
   address: string;

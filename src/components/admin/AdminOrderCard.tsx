@@ -5,6 +5,7 @@ import {
   cancelOrderAsAdmin,
   markPaymentCollected,
   markRefunded,
+  refundOrderToWallet,
   setOrderStatus,
   type ActionResult,
 } from "@/app/admin/actions";
@@ -140,11 +141,20 @@ export function AdminOrderCard({ order: o, defaultOpen, shopName }: { order: Ord
           )}
 
           {o.payment_status === "refund_due" && (
-            <div className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
-              Refund {rupees(o.total)} for Razorpay payment {o.razorpay_payment_id} from your Razorpay dashboard, then:
-              <button className="btn btn-outline mt-2 w-full" disabled={pending} onClick={() => run(() => markRefunded(o.id))}>
-                Mark refund done
-              </button>
+            <div className="space-y-2 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+              {o.payment_mode === "online" ? (
+                <p>Refund {rupees(o.total)} for Razorpay payment {o.razorpay_payment_id} from your Razorpay dashboard, then:</p>
+              ) : (
+                <p>Refund {rupees(o.total)} to the customer (cash / UPI), or put it in their wallet:</p>
+              )}
+              <div className="flex gap-2">
+                <button className="btn btn-outline flex-1" disabled={pending} onClick={() => run(() => refundOrderToWallet(o.id))}>
+                  👛 Refund to wallet
+                </button>
+                <button className="btn btn-outline flex-1" disabled={pending} onClick={() => run(() => markRefunded(o.id))}>
+                  Mark refund done
+                </button>
+              </div>
             </div>
           )}
 
