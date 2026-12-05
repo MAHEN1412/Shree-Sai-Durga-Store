@@ -53,7 +53,7 @@ export function BottomNav() {
   const { loggedIn } = useSession();
   const tabs = [
     { href: "/", label: "Home", icon: "🏠" },
-    { href: "/products", label: "Products", icon: "🗂️" },
+    { href: "/categories", label: "Categories", icon: "🗂️" },
     { href: "/favourites", label: "Favourites", icon: "❤️" },
     { href: "/cart", label: "Cart", icon: "🛒", badge: count },
     { href: loggedIn ? "/account" : "/login", label: loggedIn ? "Account" : "Login", icon: "👤" },
@@ -61,7 +61,7 @@ export function BottomNav() {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] sm:hidden">
       {tabs.map((t) => {
-        const active = t.href === "/" ? path === "/" : path.startsWith(t.href);
+        const active = t.href === "/" ? path === "/" : path.startsWith(t.href) || (t.href === "/categories" && path.startsWith("/products"));
         return (
           <Link
             key={t.label}

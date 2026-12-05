@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ProductCard } from "./ProductCard";
 import { useLiveProducts } from "@/lib/useLiveProducts";
 import { subRank } from "@/lib/subOrder";
@@ -14,6 +14,10 @@ export function ProductsRail({ categories, initialProducts }: { categories: Cate
     [categories, products],
   );
   const [cat, setCat] = useState<string | null>(null);
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get("cat");
+    if (c) setCat(c);
+  }, []);
   const active = cat ?? withItems[0]?.id ?? null;
   const items = products.filter((p) => p.category_id === active);
   const current = categories.find((c) => c.id === active);

@@ -6,6 +6,10 @@
  */
 export const TE: Record<string, string> = {
   // ── Navigation ──
+  "Grocery & Kitchen": "కిరాణా & వంటిల్లు",
+  "Snacks & Drinks": "స్నాక్స్ & పానీయాలు",
+  "Baby, Personal & Home Care": "బేబీ, వ్యక్తిగత & ఇంటి సంరక్షణ",
+  "See all categories ›": "అన్ని విభాగాలు చూడండి ›",
   "⚡ Quick photos": "⚡ త్వరిత ఫోటోలు",
   "Take photo": "ఫోటో తీయండి",
   "Skip ⏭": "వదిలేయి ⏭",

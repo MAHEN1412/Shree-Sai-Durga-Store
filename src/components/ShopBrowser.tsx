@@ -119,8 +119,8 @@ export function ShopBrowser({
               </div>
             </section>
           )}
-          <Link href="/products" className="btn btn-outline w-full py-3">
-            Browse all products ›
+          <Link href="/categories" className="btn btn-outline w-full py-3">
+            See all categories ›
           </Link>
         </>
       )}
