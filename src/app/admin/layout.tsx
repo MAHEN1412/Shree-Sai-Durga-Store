@@ -39,7 +39,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                 Shop ↗
               </Link>
             )}
-            <form action="/auth/signout" method="post">
+            <form action="/auth/signout?to=admin" method="post">
               <button className="rounded-md px-2 py-1 text-xs text-slate-300 hover:bg-white/10">Log out</button>
             </form>
           </div>
@@ -52,7 +52,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               View shop ↗
             </Link>
           )}
-          <form action="/auth/signout" method="post">
+          <form action="/auth/signout?to=admin" method="post">
             <button className="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-400 hover:bg-white/10">Log out</button>
           </form>
         </div>

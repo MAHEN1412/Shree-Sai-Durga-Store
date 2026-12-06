@@ -23,7 +23,7 @@ export default async function OwnerOnlyPage() {
           )}{" "}
           To order groceries, please use the <b>SSD Kirana</b> app.
         </p>
-        <form action="/auth/signout" method="post">
+        <form action="/auth/signout?to=admin" method="post">
           <button className="btn w-full bg-indigo-600 py-3 text-white">Log out and use the owner&apos;s number</button>
         </form>
         {!inAdminApp && (

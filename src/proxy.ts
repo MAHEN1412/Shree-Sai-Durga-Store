@@ -56,7 +56,8 @@ export async function proxy(request: NextRequest) {
 
   if (!user) {
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
+    // Admin pages get the dark SSD Admin login, never the shop's login.
+    url.pathname = path === "/admin" || path.startsWith("/admin/") ? "/admin-login" : "/login";
     url.search = `?next=${encodeURIComponent(path)}`;
     return NextResponse.redirect(url);
   }

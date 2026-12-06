@@ -22,7 +22,7 @@ async function loadAdmin() {
 /** For admin pages: sends non-admins away. Returns a Supabase client acting as the admin. */
 export async function requireAdminPage() {
   const { supabase, user, profile } = await loadAdmin();
-  if (!user) redirect("/login?next=/admin");
+  if (!user) redirect("/admin-login?next=/admin");
   // The admin area never shows the shop: a non-admin sees a clear "admin only" page.
   if (!isAdminRole(profile?.role)) redirect("/owner-only");
   return { supabase, user, profile: profile!, isSuper: profile!.role === "super_admin" };
